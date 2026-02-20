@@ -5,18 +5,21 @@
 ## ✨ 주요 기능
 
 ### 🔍 **AI 기반 단어 검색**
-- Gemini AI를 활용한 정확한 영어 단어 정의 제공
+
+- AI를 활용한 정확한 영어 단어 정의 제공
 - 발음 기호 (IPA) 표시
 - 다양한 의미 제공 (Definition 1, Definition 2)
 - 실제 사용 예문
 - 동의어(Synonyms)와 반의어(Antonyms) 태그
 
 ### 📝 **Notion 연동**
+
 - 검색한 단어를 자동으로 Notion 데이터베이스에 저장
 - 개인 단어장 구축 및 복습 관리
 - 저장된 Notion 페이지로 직접 링크 제공
 
 ### 🔐 **간편한 인증**
+
 - Google OAuth를 통한 안전한 로그인
 - Supabase 기반 사용자 세션 관리
 - Chrome 스토리지를 활용한 지속적인 로그인 상태 유지
@@ -24,17 +27,20 @@
 ## 🏗️ 기술 스택
 
 ### Frontend
+
 - **React** 19.0.0 - 사용자 인터페이스
 - **TypeScript** - 타입 안전성
 - **Styled Components** - CSS-in-JS 스타일링
 - **Vite** - 빠른 개발 및 빌드 도구
 
 ### Backend & Services
+
 - **Supabase** - 인증 및 데이터베이스
-- **Gemini API** - AI 기반 단어 정의 검색
+- **OpenAI API** - AI 기반 단어 정의 검색
 - **Notion API** - 개인 노트 저장
 
 ### Chrome Extension
+
 - **Manifest V3** - 최신 Chrome 확장 프로그램 표준
 - **Service Worker** - 백그라운드 스크립트
 - **Content Scripts** - 웹페이지와의 상호작용
@@ -99,28 +105,34 @@ src/
 ## 🔮 향후 개발 예정 기능
 
 ### 🖱️ **Context Menu Integration**
+
 웹페이지에서 텍스트를 드래그하고 우클릭하면 바로 Notionary에서 검색할 수 있는 기능을 개발 중입니다.
 
 **구현 예정 기능:**
+
 - 텍스트 선택 후 우클릭 메뉴에서 "Notionary에서 검색" 옵션
 - Content Script를 통한 선택된 텍스트 자동 전달
 - 팝업 없이도 빠른 단어 검색 가능
 
 ### 🔄 **Advanced Retry System**
+
 현재의 단순한 재시도 기능을 개선하여, 이전 응답과는 다른 새로운 정의를 제공하는 시스템을 구축할 예정입니다.
 
 **구현 예정 기능:**
+
 - 이전 검색 결과 기록 저장
 - Retry 시 다른 정의나 다른 관점의 설명 요청
 - 검색 히스토리 기반 학습 개선
 - 사용자별 맞춤형 정의 제공
 
 ### 📊 **Learning Analytics**
+
 - 검색한 단어들의 통계 및 학습 진도 추적
 - 복습이 필요한 단어 추천 시스템
 - 학습 성과 시각화 대시보드
 
 ### 🌐 **Multi-language Support**
+
 - 한국어-영어 뿐만 아니라 다양한 언어 쌍 지원
 - 언어별 발음 가이드 제공
 
