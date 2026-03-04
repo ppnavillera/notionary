@@ -27,7 +27,7 @@ chrome.action.onClicked.addListener(async () => {
 
     // URL에 반드시 ?from=extension 파라미터 포함
     const url =
-      "https://689a2120d8b1fe449ae3d1b6--dazzling-madeleine-81d74c.netlify.app/?from=extension";
+      "https://dazzling-madeleine-81d74c.netlify.app/?from=extension";
     console.log("[BACKGROUND] 열리는 URL:", url);
 
     chrome.tabs.create({
@@ -37,7 +37,7 @@ chrome.action.onClicked.addListener(async () => {
     // 로그인은 됐지만 Notion 설정 안 됨
     console.log("[BACKGROUND] Notion 설정 안 됨 - 설정 페이지 열기");
     chrome.tabs.create({
-      url: "https://689a2120d8b1fe449ae3d1b6--dazzling-madeleine-81d74c.netlify.app/main?from=extension",
+      url: "https://dazzling-madeleine-81d74c.netlify.app/main?from=extension",
     });
   } else {
     // 모두 완료
