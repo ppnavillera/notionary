@@ -15,13 +15,11 @@ DB에 저장된 Notion 페이지를 더 이상 찾을 수 없는 상태입니다
 
 ## 원인
 1. **재설정 UI가 없음.** `main.tsx`는 `hasNotionSetup = notion?.api_key || isCompleted`가 참이면 "You already have a Notion set up!🎉"만 보여 주고 설정 폼(`fetcher.Form`)을 렌더링하지 않습니다(375행 부근).
-2. **action이 insert만 함.** `action`이 `supabase.from("notion").insert({ api_key, page_id })`를 호출합니다(71~77행 부근). 폼을 다시 열더라도, 이미 행이 있는 사용자는 다음 둘 중 하나가 됩니다.
-   - `user_id`에 unique 제약이 있으면 저장이 실패합니다.
-   - 제약이 없으면 행이 중복으로 쌓이고, loader의 `.eq("user_id", user.id).single()`이 실패해 `notion`이 null이 됩니다.
+2. **action이 insert만 함.** `action`이 `supabase.from("notion").insert({ api_key, page_id })`를 호출합니다(71~77행 부근). `notion` 테이블은 `user_id`가 기본 키라서(notionary-server `supabase/migrations/20250804171426_remote_schema.sql`), 폼을 다시 열어도 이미 행이 있는 사용자는 insert가 실패합니다. 그리고 `api_key`, `page_id`에 각각 unique 제약이 걸려 있습니다.
 
 ## 요청 사항
 1. "already set up" 화면에 **"Notion 연결 다시 설정"** 버튼을 추가해 주세요. 누르면 기존 설정 폼(API 키 입력 → 페이지 링크 입력)이 다시 나와야 합니다.
-2. action을 **사용자당 한 행만 유지하도록** 바꿔 주세요. 예: `upsert({ user_id: user.id, api_key, page_id }, { onConflict: "user_id" })`. 먼저 `notion` 테이블에 `user_id` unique 제약이 있는지 확인하고, 없으면 추가하거나 update/insert로 분기해 주세요. 이미 중복 행이 있으면 정리도 필요합니다.
+2. action을 **사용자당 한 행만 유지하도록** 바꿔 주세요. 예: `upsert({ user_id: user.id, api_key, page_id }, { onConflict: "user_id" })`. `user_id`가 기본 키라 `onConflict: "user_id"`가 그대로 동작합니다. 다만 `api_key`/`page_id` unique 제약 때문에 다른 계정이 이미 쓰는 키나 페이지를 입력하면 실패하니, 이 경우 알아보기 쉬운 오류 메시지를 보여 주세요. RLS 정책도 update를 허용하는지 확인해 주세요.
 3. 재설정할 때 API 키 입력을 비워 두면 **기존 키를 유지**하는 방식도 괜찮습니다. 페이지 링크만 바꾸는 경우가 가장 흔할 것 같습니다. 이 부분은 선택 사항입니다.
 
 ## 완료 기준

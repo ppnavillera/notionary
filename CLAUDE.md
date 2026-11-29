@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Notionary is a Chrome MV3 extension: look up an English word (definition, IPA, examples, synonyms/antonyms) and save it to the user's Notion database. Login and Notion setup happen on a separate web app, the **notionary-netlify** repo (`~/Documents/notionary-netlify`, deployed at `https://dazzling-madeleine-81d74c.netlify.app`). The Supabase Edge Functions that do the real work (`/gemini`, `/notion`) are not in this repo either.
+Notionary is a Chrome MV3 extension: look up an English word (definition, IPA, examples, synonyms/antonyms) and save it to the user's Notion database. Login and Notion setup happen on a separate web app, the **notionary-netlify** repo (`~/Documents/notionary-netlify`, deployed at `https://dazzling-madeleine-81d74c.netlify.app`). The Supabase Edge Functions that do the real work (`/gemini`, `/notion`) live in a third repo, **notionary-server** (`~/Documents/notionary-server`); see "Edge Functions" below.
 
 ## Commands
 
@@ -45,8 +45,17 @@ Once the popup is set, clicks open it directly and skip this logic. Logout in `A
 ### Popup app (`App.tsx`, `api.ts`)
 - On mount, the session from `chrome.storage.local` is passed to `supabase.auth.setSession`. `chrome.storage` is the source of truth, not Supabase's own storage.
 - The UI is a single `status` state machine: `idle | loading | success | error | saving | saved`.
-- `getDefinition` POSTs `{ word }` to `<functions>/gemini` and expects `{ data: Result }`. `saveToNotion` POSTs `{ data: Result, userId }` to `<functions>/notion` and returns `response.data.data.url`. The `Result` shape is in `src/interface.ts` and must match what the edge functions return.
+- `getDefinition` POSTs `{ word }` to `<functions>/gemini` and expects `{ data: Result }`. `saveToNotion` POSTs `{ data: Result, userId }` to `<functions>/notion` and returns `response.data.data.url`. The `Result` shape is in `src/interface.ts` and must match `DictionaryResponse` in notionary-server's `supabase/functions/_shared/types/dictionary.ts`.
 - Styles are styled-components, imported as `* as S` from `App.styles.ts`.
+
+### Edge Functions (notionary-server repo)
+Deno functions under `~/Documents/notionary-server/supabase/functions/`, deployed to the same Supabase project the extension calls:
+- `gemini/index.ts` → `_shared/api/gemini.ts` → `_shared/services/GeminiService.ts` (model `gemini-3.1-flash-lite`). `verify_jwt = false` in `supabase/config.toml`.
+- `notion/index.ts` → `UserService.getUserNotionConfig(userId)` reads the user's row from the `notion` table (`api_key`, `page_id`) with the service role key (`_shared/config/database.ts`). Then `_shared/api/notion.ts` → `NotionService`. `page_id` holds the Notion **page URL** the user entered on the web app. The function extracts the ID (`_shared/utils.ts` `extractNotionPageId`), finds or creates a database under that page, and adds the word as a row. If the page is gone or not shared with the integration, it returns 400 with `❌ Page not found: <id>`.
+- `userId` comes from the request body and is not checked against the caller's JWT.
+- `notion` table (`supabase/migrations/20250804171426_remote_schema.sql`): `user_id` is the primary key, and `api_key` and `page_id` are each unique, so a user has at most one row. `UserService.updateDatabaseId` also writes `database_id` / `database_created_at`, which the migrations don't define, so the live schema may differ from the migrations.
+- That repo's own `CLAUDE.md` is outdated: it still describes an `enkoextension` function and OpenAI. The root `test-*.js` scripts are ad-hoc model tests.
+- Deploy with `supabase functions deploy <name>` from that repo. Its `.env` files hold secrets.
 
 ### Config gotchas
 - The Supabase URL and anon keys are hardcoded (no env vars). The functions base URL is in `api.ts`, with a commented-out local `127.0.0.1:54321` alternative. `supabaseClient.ts` creates the client.
