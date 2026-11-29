@@ -2,11 +2,15 @@
 
 **Notionary**는 영어 단어를 검색하면 한국어 뜻, 발음 기호, 예문, 동의어·반의어를 보여 주고, 클릭 한 번으로 내 Notion 단어장에 저장해 주는 Chrome 확장 프로그램입니다. 웹페이지에서 모르는 단어를 드래그해 우클릭하면 바로 검색할 수도 있습니다.
 
-<!-- 🎬 데모 영상 (YouTube 링크 추가 예정) -->
+## 🎬 데모 영상
+
+[![Notionary 데모 영상](https://img.youtube.com/vi/HL1fo7SrIms/hqdefault.jpg)](https://www.youtube.com/watch?v=HL1fo7SrIms)
 
 ## 📦 설치
 
-Chrome 웹 스토어에는 등록하지 않았습니다. GitHub Releases에서 빌드된 파일을 받아 설치합니다.
+Chrome 웹 스토어에는 아직 등록하지 않았습니다. GitHub Releases에서 빌드된 파일을 받아 설치합니다.
+
+> ⚠️ 공모전 제출용 버전이라 무료 AI API(Gemini)를 사용합니다. 짧은 시간에 여러 번 검색하면 사용량 제한에 걸려 검색이 실패할 수 있으니, 이때는 잠시 후 다시 시도해 주세요.
 
 1. [Releases 페이지](https://github.com/ppnavillera/notionary/releases/latest)에서 Assets의 `.zip` 파일을 내려받아 압축을 풉니다.
 2. Chrome 주소창에 `chrome://extensions`를 입력해 이동합니다.
