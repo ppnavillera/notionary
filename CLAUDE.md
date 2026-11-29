@@ -4,56 +4,53 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Notionary is a Chrome extension that helps users look up English word definitions and save them to Notion. The extension integrates with Supabase for authentication and uses Gemini API for word definitions.
+Notionary is a Chrome MV3 extension: look up an English word (definition, IPA, examples, synonyms/antonyms) and save it to the user's Notion database. Login and Notion setup happen on a separate web app, the **notionary-netlify** repo (`~/Documents/notionary-netlify`, deployed at `https://dazzling-madeleine-81d74c.netlify.app`). The Supabase Edge Functions that do the real work (`/gemini`, `/notion`) are not in this repo either.
 
-## Development Commands
+## Commands
 
-- `npm run dev` - Start Vite development server
-- `npm run build` - Build for production (TypeScript compilation + Vite build)
-- `npm run lint` - Run ESLint
-- `npm run preview` - Preview production build
+- `npm run build` - `tsc -b && vite build` → outputs to `dist/`
+- `npm run lint` - ESLint
+- `npm run dev` / `npm run preview` - Vite server. Mostly not useful here because `chrome.*` APIs don't exist outside the extension.
 
-## Architecture Overview
+There are no tests. To try a change, run `npm run build`, open `chrome://extensions` with Developer mode on, and choose "Load unpacked" → `dist/` (after a rebuild, click reload on the extension card). The service worker and popup each have their own DevTools console, found via the extensions page.
 
-### Extension Structure
-This is a Chrome MV3 extension with multiple entry points:
-- **Popup** (`src/App.tsx`) - Main React UI shown when extension icon is clicked
-- **Background Script** (`src/background.ts`) - Service worker handling authentication flow and popup management
-- **Content Script** (`src/content.ts`) - Injected into web pages to communicate with the main application
+## Architecture
 
-### Key Components
+### Build entry points (`vite.config.ts`)
+Three Rollup inputs, with output names fixed to match `public/manifest.json`:
+- `index.html` → popup React app (`src/main.tsx` → `src/App.tsx`), emitted to `assets/`
+- `src/background.ts` → `background.js` (module service worker)
+- `src/content.ts` → `content.js` (injected into `<all_urls>` at `document_start`)
 
-#### Authentication Flow
-- Uses Supabase Auth with Google OAuth
-- Extension redirects to `localhost:3000` for login
-- Content script captures auth success and passes session to background script
-- Session stored in `chrome.storage.local`
-- Two-step verification: user login + Notion setup completion
+If you rename an entry, update the `entryFileNames` mapping and the manifest together.
 
-#### State Management
-- Extension uses Chrome storage API for persistence
-- Key storage items: `session` (auth data), `notionSetup` (boolean flag)
-- Background script manages popup activation based on auth/setup state
+### Popup gating (background.ts)
+The manifest has `"action": {}` with **no default popup**. `chrome.action.onClicked` only fires while no popup is set, and it routes on `chrome.storage.local` state:
+- no `session` → open the Netlify site `/?from=extension`
+- `session` but `notionSetup` is not true → open `/main?from=extension`
+- both set → `chrome.action.setPopup({ popup: "index.html" })` and open it
 
-#### Build Configuration
-- Vite configured for multi-entry build (popup, background, content)
-- TypeScript with React/SWC for fast refresh
-- Output files: `background.js`, `content.js`, `assets/[name].js`
+Once the popup is set, clicks open it directly and skip this logic. Logout in `App.tsx` clears `session`/`notionSetup` and calls `setPopup({ popup: "" })` to bring back the gated flow.
 
-### File Structure
-- `src/App.tsx` - Main popup interface with word search and definition display
-- `src/background.ts` - Chrome extension background service worker
-- `src/content.ts` - Content script for cross-origin message handling  
-- `src/api.ts` - API functions for Gemini word lookup and Notion saving
-- `src/interface.ts` - TypeScript interfaces (Result type)
-- `src/supabaseClient.ts` - Supabase client configuration
-- `public/manifest.json` - Chrome extension manifest (MV3)
+### Auth handoff (web app → content script → background)
+1. The Netlify site calls `window.postMessage({ type: "NOTIONARY_AUTH_SUCCESS", session, hasNotionSetup })`.
+2. `content.ts` accepts only same-origin messages and forwards them as `chrome.runtime.sendMessage({ type: "AUTH_SUCCESS", ... })`.
+3. `background.ts` stores `session` and `notionSetup` in `chrome.storage.local`, and enables the popup if `hasNotionSetup === true`.
 
-### API Integration
-- **Gemini API**: Word definition lookup via Supabase Edge Functions
-- **Notion API**: Save definitions to user's Notion database
-- **Supabase**: Authentication and session management
+`content.ts` also marks the page with `data-from-extension="true"` on `<body>` when the URL contains `from=extension`. It forwards `NOTIONARY_NOTION_SETUP_COMPLETE` as `NOTION_SETUP_COMPLETE`, but the background handler for that message is currently commented out, so `notionSetup` is only set through `AUTH_SUCCESS`. Any change to these message type strings has to be made in notionary-netlify too.
 
-### Extension Permissions
-Requires: `scripting`, `activeTab`, `contextMenus`, `identity`, `storage`, `tabs`
-Host permissions: `http://*/*`, `https://*/*`, `http://localhost:*/*`
+### Context menu search
+`background.ts` registers the `reactContextMenu` item on text selection. On click it runs the same session/setup checks, writes `searchWord` to `chrome.storage.local`, and opens `index.html` in a new tab. `App.tsx` reads `searchWord` once the user is loaded, removes it, and runs the search automatically.
+
+### Popup app (`App.tsx`, `api.ts`)
+- On mount, the session from `chrome.storage.local` is passed to `supabase.auth.setSession`. `chrome.storage` is the source of truth, not Supabase's own storage.
+- The UI is a single `status` state machine: `idle | loading | success | error | saving | saved`.
+- `getDefinition` POSTs `{ word }` to `<functions>/gemini` and expects `{ data: Result }`. `saveToNotion` POSTs `{ data: Result, userId }` to `<functions>/notion` and returns `response.data.data.url`. The `Result` shape is in `src/interface.ts` and must match what the edge functions return.
+- Styles are styled-components, imported as `* as S` from `App.styles.ts`.
+
+### Config gotchas
+- The Supabase URL and anon keys are hardcoded (no env vars). The functions base URL is in `api.ts`, with a commented-out local `127.0.0.1:54321` alternative. `supabaseClient.ts` creates the client.
+- The bearer key sent by `saveToNotion` in `api.ts` is a different JWT from the one in `supabaseClient.ts`; it looks like the local Supabase demo key. Check this before debugging Notion save auth failures.
+- The README says OpenAI, but the code calls the Gemini function.
+- Code comments and log messages are in Korean. Logs use `[BACKGROUND]`, `[CONTENT]`, etc. prefixes.
+- The root `popup.js` and `src/test.html` are leftover stubs and are not part of the build.
