@@ -1,137 +1,141 @@
 # Notionary 📖
 
-**Notionary**는 영어 단어의 정의를 빠르게 검색하고 Notion에 자동으로 저장하는 Chrome 확장 프로그램입니다. AI 기반 단어 검색과 개인 학습 노트 관리를 하나로 통합한 언어 학습 도구입니다.
+**Notionary**는 영어 단어를 검색하면 한국어 뜻, 발음 기호, 예문, 동의어·반의어를 보여 주고, 클릭 한 번으로 내 Notion 단어장에 저장해 주는 Chrome 확장 프로그램입니다. 웹페이지에서 모르는 단어를 드래그해 우클릭하면 바로 검색할 수도 있습니다.
+
+<!-- 🎬 데모 영상 (YouTube 링크 추가 예정) -->
+
+## 📦 설치
+
+Chrome 웹 스토어에는 등록하지 않았습니다. GitHub Releases에서 빌드된 파일을 받아 설치합니다.
+
+1. [Releases 페이지](https://github.com/ppnavillera/notionary/releases/latest)에서 Assets의 `.zip` 파일을 내려받아 압축을 풉니다.
+2. Chrome 주소창에 `chrome://extensions`를 입력해 이동합니다.
+3. 오른쪽 위의 **개발자 모드**를 켭니다.
+4. **압축해제된 확장 프로그램 로드**를 누르고, 압축을 푼 폴더(`manifest.json`이 들어 있는 폴더)를 선택합니다.
+5. 툴바의 퍼즐 아이콘에서 Notionary를 고정해 두면 편합니다.
+
+> 압축을 푼 폴더를 지우거나 옮기면 확장 프로그램이 동작하지 않습니다.
+
+## 🎯 사용 방법
+
+### 1. 처음 설정하기
+
+1. 툴바의 Notionary 아이콘을 클릭하면 설정용 웹페이지가 열립니다.
+2. **Google 계정으로 로그인**합니다.
+3. 페이지의 단계별 안내에 따라 Notion을 연결합니다.
+   - Notion Integration을 만들고 **API 키**(`ntn_`으로 시작)를 입력합니다.
+   - 단어를 저장할 Notion 페이지를 Integration에 연결한 뒤, 그 **페이지 URL**을 입력합니다.
+4. 설정이 끝나면 아이콘을 클릭할 때 검색 팝업이 바로 열립니다.
+
+### 2. 단어 검색하기
+
+- **팝업에서 검색**: 아이콘을 클릭하고 단어를 입력한 뒤 **Search**를 누릅니다.
+- **웹페이지에서 바로 검색**: 단어를 드래그한 뒤 우클릭하여 **Notionary에서 '단어' 검색하기**를 선택하면, 새 탭에서 검색 결과가 열립니다.
+- 결과가 마음에 들지 않으면 **Retry**로 다시 검색할 수 있습니다.
+
+### 3. Notion에 저장하기
+
+- 검색 결과에서 **Save**를 누르면 연결한 페이지 아래의 단어장 데이터베이스에 한 줄로 추가됩니다. 데이터베이스가 없으면 처음 저장할 때 자동으로 만들어집니다.
+- 저장이 끝나면 해당 Notion 페이지 링크를 열거나 복사할 수 있습니다.
 
 ## ✨ 주요 기능
 
-### 🔍 **AI 기반 단어 검색**
+### 🔍 AI 단어 검색
 
-- AI를 활용한 정확한 영어 단어 정의 제공
-- 발음 기호 (IPA) 표시
-- 다양한 의미 제공 (Definition 1, Definition 2)
+- Gemini가 영어 단어의 한국어 뜻을 정리
+- 영국식(RP) 발음 기호 (IPA)
+- 최대 두 가지 뜻 (Definition 1, Definition 2)
 - 실제 사용 예문
-- 동의어(Synonyms)와 반의어(Antonyms) 태그
+- 동의어(Synonyms)·반의어(Antonyms) 태그
 
-### 📝 **Notion 연동**
+### 🖱️ 우클릭 검색
 
-- 검색한 단어를 자동으로 Notion 데이터베이스에 저장
-- 개인 단어장 구축 및 복습 관리
-- 저장된 Notion 페이지로 직접 링크 제공
+- 웹페이지에서 선택한 텍스트를 우클릭 메뉴로 바로 검색
+- 새 탭에서 검색이 자동으로 실행됨
 
-### 🔐 **간편한 인증**
+### 📝 Notion 연동
 
-- Google OAuth를 통한 안전한 로그인
-- Supabase 기반 사용자 세션 관리
-- Chrome 스토리지를 활용한 지속적인 로그인 상태 유지
+- 검색한 단어를 내 Notion 데이터베이스에 저장
+- 저장된 Notion 페이지로 바로 이동하거나 링크 복사
 
-## 🏗️ 기술 스택
+### 🔐 간편한 로그인
 
-### Frontend
+- Google OAuth 로그인 (Supabase Auth)
+- 로그인 상태를 Chrome 스토리지에 유지
 
-- **React** 19.0.0 - 사용자 인터페이스
-- **TypeScript** - 타입 안전성
-- **Styled Components** - CSS-in-JS 스타일링
-- **Vite** - 빠른 개발 및 빌드 도구
+## 🏗️ 시스템 구성
+
+Notionary는 세 개의 저장소로 이루어져 있습니다.
+
+| 저장소 | 역할 |
+| --- | --- |
+| [notionary](https://github.com/ppnavillera/notionary) (이 저장소) | Chrome 확장 프로그램: 검색 팝업, 우클릭 메뉴 |
+| [notionary-netlify](https://github.com/ppnavillera/notionary-netlify) | 웹앱: Google 로그인, Notion 연결 설정 |
+| [EnKoExtension](https://github.com/ppnavillera/EnKoExtension) | Supabase Edge Functions: Gemini 단어 검색(`/gemini`), Notion 저장(`/notion`) |
+
+## 🛠️ 기술 스택
+
+### Extension
+
+- **React** 19 + **TypeScript**
+- **Styled Components**
+- **Vite** (popup, service worker, content script를 각각 빌드)
+- **Chrome Manifest V3**: Service Worker, Content Script, Context Menus
 
 ### Backend & Services
 
-- **Supabase** - 인증 및 데이터베이스
-- **OpenAI API** - AI 기반 단어 정의 검색
-- **Notion API** - 개인 노트 저장
+- **Supabase**: 인증, 데이터베이스, Edge Functions (Deno)
+- **Google Gemini API**: 단어 뜻 생성
+- **Notion API**: 단어장 저장
 
-### Chrome Extension
-
-- **Manifest V3** - 최신 Chrome 확장 프로그램 표준
-- **Service Worker** - 백그라운드 스크립트
-- **Content Scripts** - 웹페이지와의 상호작용
-
-## 🚀 설치 및 개발
-
-### 개발 환경 설정
+## 💻 직접 빌드하기
 
 ```bash
-# 의존성 설치
 npm install
-
-# 개발 서버 시작
-npm run dev
-
-# 빌드
-npm run build
-
-# 코드 검사
+npm run build   # dist/ 폴더에 결과물 생성
 npm run lint
 ```
 
-### Chrome 확장 프로그램 설치
+빌드한 뒤 위 [설치](#-설치) 4단계에서 `dist` 폴더를 선택하면 됩니다. 코드를 고쳐 다시 빌드했다면 `chrome://extensions`의 Notionary 카드에서 새로고침 버튼을 누릅니다.
 
-1. `npm run build`로 프로젝트 빌드
-2. Chrome에서 `chrome://extensions/` 접속
-3. "개발자 모드" 활성화
-4. "압축해제된 확장 프로그램 로드" 클릭
-5. `dist` 폴더 선택
+> `npm run dev`로 띄운 Vite 서버에서는 `chrome.*` API를 쓸 수 없어 대부분의 기능이 동작하지 않습니다.
 
 ## 📁 프로젝트 구조
 
 ```
+public/
+└── manifest.json        # 확장 프로그램 설정 (Manifest V3)
 src/
-├── App.tsx              # 메인 React 컴포넌트
+├── main.tsx             # 팝업 진입점
+├── App.tsx              # 팝업 메인 컴포넌트 (검색·저장 화면)
 ├── App.styles.ts        # Styled Components 스타일
-├── background.ts        # Chrome 확장 프로그램 백그라운드 스크립트
-├── content.ts           # 웹페이지 상호작용을 위한 Content Script
-├── api.ts              # API 호출 함수들
-├── interface.ts         # TypeScript 타입 정의
+├── background.ts        # Service Worker: 아이콘 클릭 처리, 우클릭 메뉴, 로그인 정보 저장
+├── content.ts           # Content Script: 웹앱의 로그인 결과를 확장 프로그램으로 전달
+├── api.ts               # Edge Function 호출
+├── interface.ts         # 검색 결과 타입 정의
 ├── supabaseClient.ts    # Supabase 클라이언트 설정
-└── assets/              # 이미지 및 정적 파일
+└── assets/              # 이미지 등 정적 파일
+vite.config.ts           # 빌드 설정 (출력 파일 이름이 manifest.json과 맞아야 함)
 ```
-
-## 🎯 사용 방법
-
-1. **설치 후 첫 사용**
-   - 확장 프로그램 아이콘 클릭
-   - Google 계정으로 로그인
-   - Notion 연동 설정
-
-2. **단어 검색**
-   - 확장 프로그램 팝업에서 영어 단어 입력
-   - "Search" 버튼 클릭
-   - AI가 제공하는 상세한 정의 확인
-
-3. **Notion 저장**
-   - 검색 결과 화면에서 "Save" 버튼 클릭
-   - 자동으로 개인 Notion 데이터베이스에 저장
-   - 저장된 페이지 링크로 바로 이동 가능
 
 ## 🔮 향후 개발 예정 기능
 
-### 🖱️ **Context Menu Integration**
+### 🔄 Advanced Retry System
 
-웹페이지에서 텍스트를 드래그하고 우클릭하면 바로 Notionary에서 검색할 수 있는 기능을 개발 중입니다.
-
-**구현 예정 기능:**
-
-- 텍스트 선택 후 우클릭 메뉴에서 "Notionary에서 검색" 옵션
-- Content Script를 통한 선택된 텍스트 자동 전달
-- 팝업 없이도 빠른 단어 검색 가능
-
-### 🔄 **Advanced Retry System**
-
-현재의 단순한 재시도 기능을 개선하여, 이전 응답과는 다른 새로운 정의를 제공하는 시스템을 구축할 예정입니다.
-
-**구현 예정 기능:**
+지금의 단순한 재시도 기능을 개선해, 이전 응답과 다른 새로운 정의를 제공할 예정입니다.
 
 - 이전 검색 결과 기록 저장
 - Retry 시 다른 정의나 다른 관점의 설명 요청
 - 검색 히스토리 기반 학습 개선
 - 사용자별 맞춤형 정의 제공
 
-### 📊 **Learning Analytics**
+### 📊 Learning Analytics
 
 - 검색한 단어들의 통계 및 학습 진도 추적
 - 복습이 필요한 단어 추천 시스템
 - 학습 성과 시각화 대시보드
 
-### 🌐 **Multi-language Support**
+### 🌐 Multi-language Support
 
 - 한국어-영어 뿐만 아니라 다양한 언어 쌍 지원
 - 언어별 발음 가이드 제공
