@@ -96,6 +96,21 @@ function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const checkSearchWord = async () => {
+      const { searchWord } = await chrome.storage.local.get("searchWord");
+      if (searchWord) {
+        setValue(searchWord);
+        await chrome.storage.local.remove("searchWord");
+        performSearch(searchWord);
+      }
+    };
+
+    if (user && !loading) {
+      checkSearchWord();
+    }
+  }, [user, loading, performSearch]);
+
   const handleLogout = async () => {
     console.log("[LOGOUT-1] 로그아웃 시작");
     await signOut();

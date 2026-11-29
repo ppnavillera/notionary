@@ -1,10 +1,12 @@
 // src/background.ts
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "reactContextMenu",
-    title: "Notionary에서 '%s' 검색하기",
-    contexts: ["selection"],
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "reactContextMenu",
+      title: "Notionary에서 '%s' 검색하기",
+      contexts: ["selection"],
+    });
   });
 });
 // src/background.ts
@@ -80,6 +82,35 @@ chrome.action.onClicked.addListener(async () => {
 //   }
 //   return true;
 // });
+
+chrome.contextMenus.onClicked.addListener(async (info) => {
+  if (info.menuItemId !== "reactContextMenu") return;
+
+  const word = info.selectionText?.trim() ?? "";
+  const storage = await chrome.storage.local.get(["session", "notionSetup"]);
+
+  if (!storage.session) {
+    chrome.tabs.create({
+      url: "https://dazzling-madeleine-81d74c.netlify.app/?from=extension",
+    });
+    return;
+  }
+
+  if (!storage.notionSetup) {
+    chrome.tabs.create({
+      url: "https://dazzling-madeleine-81d74c.netlify.app/main?from=extension",
+    });
+    return;
+  }
+
+  if (word) {
+    await chrome.storage.local.set({ searchWord: word });
+  }
+
+  chrome.tabs.create({
+    url: chrome.runtime.getURL("index.html"),
+  });
+});
 
 chrome.runtime.onMessage.addListener((message) => {
   console.log("[BACKGROUND] 메시지 수신 상세:", {
