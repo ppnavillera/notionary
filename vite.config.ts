@@ -6,28 +6,17 @@ import { resolve } from "path";
 export default defineConfig({
   plugins: [react()],
   build: {
-    // build 설정을 추가합니다.
     rollupOptions: {
       input: {
-        // 여러 진입점을 설정합니다.
-        popup: resolve(__dirname, "index.html"), // 기존 팝업 진입점
-        background: resolve(__dirname, "src/background.ts"), // 새로운 백그라운드 진입점
+        popup: resolve(__dirname, "index.html"),
+        background: resolve(__dirname, "src/background.ts"),
         // content script는 vite.content.config.ts에서 따로 빌드합니다.
       },
       output: {
-        // 출력 파일 이름을 설정합니다.
-        // entryFileNames: (chunkInfo) => {
-        //   // background.ts의 출력 파일 이름을 background.js로 고정합니다.
-        //   return chunkInfo.name === "background"
-        //     ? "background.js"
-        //     : "assets/[name].js";
-        // },
-        entryFileNames: (chunkInfo) => {
-          if (chunkInfo.name === "background") return "background.js";
-          return "assets/[name].js";
-        },
+        // public/manifest.json의 파일 이름과 맞아야 합니다.
+        entryFileNames: (chunkInfo) =>
+          chunkInfo.name === "background" ? "background.js" : "assets/[name].js",
       },
     },
   },
-  assetsInclude: ["**/*.json"],
 });

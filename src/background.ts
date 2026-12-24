@@ -6,9 +6,9 @@ import { auth } from "./lib/supabase";
 import { ExtensionMessage, parseExtensionMessage } from "./messages";
 
 // content script는 저장된 토큰을 읽을 수 없게 합니다.
-chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+void chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 
-chrome.runtime.onInstalled.addListener(async () => {
+async function handleInstalled() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "reactContextMenu",
@@ -24,19 +24,20 @@ chrome.runtime.onInstalled.addListener(async () => {
   }
   await chrome.storage.local.remove("searchWord");
   await syncPopup();
-});
+}
+
+chrome.runtime.onInstalled.addListener(() => void handleInstalled());
 
 chrome.runtime.onStartup.addListener(() => {
-  syncPopup();
+  void syncPopup();
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (AUTH_STORAGE_KEY in changes || "notionSetup" in changes) syncPopup();
+  if (AUTH_STORAGE_KEY in changes || "notionSetup" in changes) void syncPopup();
 });
 
-// popup이 설정되어 있지 않을 때만 호출됩니다.
-chrome.action.onClicked.addListener(async () => {
+async function handleIconClick() {
   const gate = await syncPopup();
   if (gate !== "popup") {
     await chrome.tabs.create({ url: gatePageUrl(gate) });
@@ -48,9 +49,12 @@ chrome.action.onClicked.addListener(async () => {
     // popup은 켜졌으므로 다음 클릭에 열립니다.
     console.error("[BACKGROUND] popup 열기 실패:", error);
   }
-});
+}
 
-chrome.contextMenus.onClicked.addListener(async (info) => {
+// popup이 설정되어 있지 않을 때만 호출됩니다.
+chrome.action.onClicked.addListener(() => void handleIconClick());
+
+async function handleMenuClick(info: chrome.contextMenus.OnClickData) {
   if (info.menuItemId !== "reactContextMenu") return;
 
   const word = info.selectionText?.trim();
@@ -62,7 +66,11 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
       ? chrome.runtime.getURL(`index.html?word=${encodeURIComponent(word)}`)
       : gatePageUrl(gate);
   await chrome.tabs.create({ url });
-});
+}
+
+chrome.contextMenus.onClicked.addListener(
+  (info) => void handleMenuClick(info)
+);
 
 async function handleAuthMessage(message: ExtensionMessage) {
   if (message.type === "AUTH_SUCCESS") {
@@ -102,7 +110,7 @@ chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
     .then(() => handleAuthMessage(message))
     .then(() => sendResponse({ ok: true }))
     .catch((error) => {
-      console.error("[BACKGROUND] 인증 메시지 처리 실패:", error.message);
+      console.error("[BACKGROUND] 인증 메시지 처리 실패:", (error as Error).message);
       sendResponse({ ok: false });
     });
 

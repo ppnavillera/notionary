@@ -19,10 +19,10 @@ export function useSession() {
       changes: { [key: string]: chrome.storage.StorageChange },
       area: string
     ) => {
-      if (area === "local" && AUTH_STORAGE_KEY in changes) loadUser();
+      if (area === "local" && AUTH_STORAGE_KEY in changes) void loadUser();
     };
 
-    loadUser();
+    void loadUser();
     chrome.storage.onChanged.addListener(onChanged);
     return () => chrome.storage.onChanged.removeListener(onChanged);
   }, []);
@@ -37,5 +37,5 @@ export function useSession() {
     }
   };
 
-  return { user, loading, logout };
+  return { user, loading, logout: () => void logout() };
 }

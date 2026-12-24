@@ -14,7 +14,7 @@ import {
 
 const storage = {
   getItem: async (key: string): Promise<string | null> =>
-    (await chrome.storage.local.get(key))[key] ?? null,
+    ((await chrome.storage.local.get(key))[key] as string | undefined) ?? null,
   setItem: (key: string, value: string) =>
     chrome.storage.local.set({ [key]: value }),
   removeItem: (key: string) => chrome.storage.local.remove(key),
@@ -52,7 +52,7 @@ export async function readStoredUser(): Promise<User | null> {
   const raw = await storage.getItem(AUTH_STORAGE_KEY);
   if (!raw) return null;
   try {
-    return JSON.parse(raw).user ?? null;
+    return (JSON.parse(raw) as { user?: User }).user ?? null;
   } catch {
     return null;
   }

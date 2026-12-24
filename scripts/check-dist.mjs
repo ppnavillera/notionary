@@ -7,6 +7,11 @@ const exists = (path) => existsSync(new URL(`../${path}`, import.meta.url));
 const errors = [];
 
 const manifest = JSON.parse(read("dist/manifest.json"));
+const { version } = JSON.parse(read("package.json"));
+if (manifest.version !== version) {
+  errors.push(`version differs: manifest ${manifest.version}, package ${version}`);
+}
+
 const contentFiles = (manifest.content_scripts ?? []).flatMap((entry) => entry.js);
 
 const files = [

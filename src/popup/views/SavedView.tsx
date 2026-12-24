@@ -43,7 +43,7 @@ export function SavedView({ url, onHome }: Props) {
           <S.StyledLink href={url} target="_blank" rel="noopener noreferrer">
             {url.length > 25 ? `${url.substring(0, 25)}...` : url}
           </S.StyledLink>
-          <S.CopyButton onClick={() => copy(url)}>Copy</S.CopyButton>
+          <S.CopyButton onClick={() => void copy(url)}>Copy</S.CopyButton>
         </S.UrlContainer>
       )}
       <S.Status role="status">{copyStatus}</S.Status>

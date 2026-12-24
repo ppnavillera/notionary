@@ -50,15 +50,15 @@ export function useDictionary(isLoggedIn: boolean) {
     if (!word) return;
     window.history.replaceState(null, "", window.location.pathname);
     setValue(word);
-    search(word);
+    void search(word);
   }, [isLoggedIn, search]);
 
   return {
     state,
     value,
     setValue,
-    search,
-    save,
+    search: (word: string) => void search(word),
+    save: (result: Result) => void save(result),
     goHome: () => setState({ status: "idle" }),
   };
 }

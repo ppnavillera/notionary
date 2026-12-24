@@ -20,8 +20,11 @@ async function requireSession(): Promise<Session> {
 // Edge Function은 { error }, Supabase 게이트웨이는 { msg } 또는 { message }로 알려줍니다.
 export async function toAppError(error: unknown): Promise<AppError> {
   if (error instanceof FunctionsHttpError) {
-    const response: Response = error.context;
-    const body = await response.json().catch(() => null);
+    const response = error.context as Response;
+    const body = (await response.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
     const message = body?.error ?? body?.message ?? body?.msg;
     return new AppError(
       typeof message === "string"
@@ -32,7 +35,7 @@ export async function toAppError(error: unknown): Promise<AppError> {
   }
   if (error instanceof FunctionsFetchError) {
     return new AppError(
-      error.context?.name === "TimeoutError"
+      (error.context as Error | undefined)?.name === "TimeoutError"
         ? "The server took too long to answer."
         : "Network error. Check your connection."
     );
@@ -44,17 +47,21 @@ async function invoke(
   name: string,
   body: Record<string, unknown>,
   session: Session
-) {
-  const { data, error } = await functions.invoke(name, {
+): Promise<unknown> {
+  const { data, error } = (await functions.invoke(name, {
     body,
     headers: { Authorization: `Bearer ${session.access_token}` },
-  });
+  })) as { data: unknown; error: unknown };
   if (error) throw await toAppError(error);
   return data;
 }
 
 export async function getDefinition(word: string): Promise<Result> {
-  const body = await invoke("gemini", { word }, await requireSession());
+  const body = (await invoke(
+    "gemini",
+    { word },
+    await requireSession()
+  )) as { data?: unknown } | null;
   const result = parseResult(body?.data);
   if (!result) {
     throw new AppError("No definition found for that word.");
@@ -69,11 +76,11 @@ export async function getDefinition(word: string): Promise<Result> {
 export async function saveToNotion(definition: Result): Promise<string | null> {
   const session = await requireSession();
   // userId는 현재 /notion 함수가 요구합니다. 새 함수는 토큰에서 사용자를 확인해야 합니다.
-  const body = await invoke(
+  const body = (await invoke(
     "notion",
     { data: definition, userId: session.user.id },
     session
-  );
+  )) as { data?: { url?: unknown } } | null;
   const pageUrl = body?.data?.url;
   return typeof pageUrl === "string" ? pageUrl : null;
 }
