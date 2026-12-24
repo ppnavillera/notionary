@@ -1,9 +1,14 @@
 // src/background.ts
 
-import { LOGIN_URL, SETUP_URL, WEB_APP_ORIGIN } from "./config";
+import { AUTH_STORAGE_KEY, WEB_APP_ORIGIN } from "./config";
+import { gatePageUrl, syncPopup } from "./gate";
+import { auth } from "./lib/supabase";
 import { ExtensionMessage, parseExtensionMessage } from "./messages";
 
-chrome.runtime.onInstalled.addListener(() => {
+// content script는 저장된 토큰을 읽을 수 없게 합니다.
+chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+
+chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "reactContextMenu",
@@ -11,78 +16,70 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ["selection"],
     });
   });
+
+  // 이전 버전의 session은 검증 없이 저장된 값이라 버리고 다시 로그인받습니다.
+  const { session } = await chrome.storage.local.get("session");
+  if (session) {
+    await chrome.storage.local.remove(["session", "notionSetup"]);
+  }
+  await chrome.storage.local.remove("searchWord");
+  await syncPopup();
 });
+
+chrome.runtime.onStartup.addListener(() => {
+  syncPopup();
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (AUTH_STORAGE_KEY in changes || "notionSetup" in changes) syncPopup();
+});
+
+// popup이 설정되어 있지 않을 때만 호출됩니다.
 chrome.action.onClicked.addListener(async () => {
-  console.log("[BACKGROUND] Extension 아이콘 클릭됨");
-  // 현재 popup 상태 확인
-  const popup = await chrome.action.getPopup({});
-  console.log("[BACKGROUND] 현재 popup:", popup);
-  const storage = await chrome.storage.local.get(["session", "notionSetup"]);
-
-  if (!storage.session) {
-    console.log("[BACKGROUND] 세션 없음 - 새 창 열기");
-
-    // popup이 설정되어 있다면 비활성화
-    if (popup) {
-      await chrome.action.setPopup({ popup: "" });
-      console.log("[BACKGROUND] 기존 popup 비활성화");
-    }
-
-    chrome.tabs.create({ url: LOGIN_URL });
-  } else if (!storage.notionSetup) {
-    // 로그인은 됐지만 Notion 설정 안 됨
-    console.log("[BACKGROUND] Notion 설정 안 됨 - 설정 페이지 열기");
-    chrome.tabs.create({ url: SETUP_URL });
-  } else {
-    // 모두 완료
-    console.log("[BACKGROUND] 모든 설정 완료 - popup 열기");
-    await chrome.action.setPopup({ popup: "index.html" });
-    chrome.action.openPopup();
+  const gate = await syncPopup();
+  if (gate !== "popup") {
+    await chrome.tabs.create({ url: gatePageUrl(gate) });
+    return;
+  }
+  try {
+    await chrome.action.openPopup();
+  } catch (error) {
+    // popup은 켜졌으므로 다음 클릭에 열립니다.
+    console.error("[BACKGROUND] popup 열기 실패:", error);
   }
 });
 
 chrome.contextMenus.onClicked.addListener(async (info) => {
   if (info.menuItemId !== "reactContextMenu") return;
 
-  const word = info.selectionText?.trim() ?? "";
-  const storage = await chrome.storage.local.get(["session", "notionSetup"]);
+  const word = info.selectionText?.trim();
+  if (!word) return;
 
-  if (!storage.session) {
-    chrome.tabs.create({ url: LOGIN_URL });
-    return;
-  }
-
-  if (!storage.notionSetup) {
-    chrome.tabs.create({ url: SETUP_URL });
-    return;
-  }
-
-  if (word) {
-    await chrome.storage.local.set({ searchWord: word });
-  }
-
-  chrome.tabs.create({
-    url: chrome.runtime.getURL("index.html"),
-  });
+  const gate = await syncPopup();
+  const url =
+    gate === "popup"
+      ? chrome.runtime.getURL(`index.html?word=${encodeURIComponent(word)}`)
+      : gatePageUrl(gate);
+  await chrome.tabs.create({ url });
 });
 
 async function handleAuthMessage(message: ExtensionMessage) {
   if (message.type === "AUTH_SUCCESS") {
-    await chrome.storage.local.set({
-      session: message.session,
-      notionSetup: message.hasNotionSetup,
+    // Supabase가 확인한 토큰만 저장됩니다.
+    const { error } = await auth.setSession({
+      access_token: message.session.access_token,
+      refresh_token: message.session.refresh_token,
     });
-    if (message.hasNotionSetup) {
-      await chrome.action.setPopup({ popup: "index.html" });
-    }
-    return;
+    if (error) throw error;
+    await chrome.storage.local.set({ notionSetup: message.hasNotionSetup });
+  } else {
+    // 설정 완료 메시지에는 계정 정보가 없으므로, 로그인한 상태에서만 반영합니다.
+    const stored = await chrome.storage.local.get(AUTH_STORAGE_KEY);
+    if (!stored[AUTH_STORAGE_KEY]) return;
+    await chrome.storage.local.set({ notionSetup: true });
   }
-
-  // 설정 완료 메시지에는 계정 정보가 없으므로, 로그인한 상태에서만 반영합니다.
-  const { session } = await chrome.storage.local.get("session");
-  if (!session) return;
-  await chrome.storage.local.set({ notionSetup: true });
-  await chrome.action.setPopup({ popup: "index.html" });
+  await syncPopup();
 }
 
 // 저장 순서가 뒤바뀌지 않도록 인증 메시지는 한 번에 하나씩 처리합니다.
@@ -105,7 +102,7 @@ chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
     .then(() => handleAuthMessage(message))
     .then(() => sendResponse({ ok: true }))
     .catch((error) => {
-      console.error("[BACKGROUND] 인증 메시지 처리 실패:", error);
+      console.error("[BACKGROUND] 인증 메시지 처리 실패:", error.message);
       sendResponse({ ok: false });
     });
 

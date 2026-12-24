@@ -31,8 +31,26 @@ for (const file of contentFiles) {
   }
 }
 
+// 서비스 워커에는 window, document, require가 없습니다. 가짜 chrome으로 한 번
+// 불러와서 로드 시점의 오류를 잡습니다.
+const stub = () =>
+  new Proxy(function () {}, {
+    get: (_, key) => (key === "then" ? undefined : stub()),
+    apply: () => Promise.resolve({}),
+  });
+globalThis.chrome = stub();
+const worker = manifest.background?.service_worker;
+if (worker && exists(`dist/${worker}`)) {
+  try {
+    await import(new URL(`../dist/${worker}`, import.meta.url));
+  } catch (error) {
+    errors.push(`dist/${worker} fails to load: ${error.message}`);
+  }
+}
+
 if (errors.length > 0) {
   console.error(errors.join("\n"));
   process.exit(1);
 }
 console.log("dist check passed");
+process.exit(0); // 워커가 연 BroadcastChannel 때문에 종료를 직접 합니다.

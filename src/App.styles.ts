@@ -76,6 +76,18 @@ export const LogoutButton = styled.button`
   }
 `;
 
+export const AccountEmail = styled.span`
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: #666;
+`;
+
 export const Form = styled.form`
   display: flex;
   flex-direction: column;
@@ -288,6 +300,11 @@ export const SubmitButton = styled.button`
 
   &:hover {
     background-color: #c33d16;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 `;
 

@@ -8,129 +8,80 @@ import {
   useState,
 } from "react";
 import loadingImage from "./assets/loading.gif";
-import { getDefinition, saveToNotion, signOut } from "./api";
-import { Result } from "./types";
-import { SETUP_URL } from "./config";
+import { getDefinition, saveToNotion } from "./lib/api";
+import { readStoredUser, signOut } from "./lib/supabase";
+import { AppError, Result } from "./types";
+import { AUTH_STORAGE_KEY, LOGIN_URL, SETUP_URL } from "./config";
+import { syncPopup } from "./gate";
 import * as S from "./App.styles"; // 스타일 컴포넌트들을 S 라는 이름으로 모두 가져오기
-import { User } from "@supabase/supabase-js";
-import { supabase } from "./supabaseClient";
+import { User } from "@supabase/auth-js";
 
 type Status = "idle" | "loading" | "success" | "error" | "saving" | "saved";
+
+const toShownError = (error: unknown) =>
+  error instanceof AppError ? error : new AppError("Unexpected error.");
 
 function App() {
   const [status, setStatus] = useState<Status>("idle");
   const [value, setValue] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [url, setUrl] = useState<string | null>(null);
-  const [searchError, setSearchError] = useState("");
-  const [saveError, setSaveError] = useState("");
+  const [searchError, setSearchError] = useState<AppError | null>(null);
+  const [saveError, setSaveError] = useState<AppError | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   // 1. 검색 로직을 useCallback으로 감싸서 불필요한 재생성 방지
-  const performSearch = useCallback(async (word: string) => {
-    if (!word.trim()) return;
+  const performSearch = useCallback(async (input: string) => {
+    const word = input.trim();
+    if (!word) return;
     setStatus("loading");
-    setSaveError("");
+    setSaveError(null);
     try {
       setResult(await getDefinition(word));
       setStatus("success");
     } catch (error) {
       console.error("Error fetching word:", error);
-      setSearchError(error instanceof Error ? error.message : "");
+      setSearchError(toShownError(error));
       setStatus("error");
     }
   }, []);
 
-  // useEffect(() => {
-  //   console.log("[EFFECT-1] useEffect 실행됨 (팝업 열림)");
-  //   setLoading(true);
-
-  //   const checkSession = async () => {
-  //     console.log("[EFFECT-2] 스토리지에서 세션 가져오기 시도...");
-  //     const result = await chrome.storage.local.get("session");
-
-  //     if (result && result.session) {
-  //       console.log("[EFFECT-3] 스토리지에서 세션 발견!", result.session);
-  //       await supabase.auth.setSession(result.session);
-  //     } else {
-  //       console.log("[EFFECT-3] 스토리지에 저장된 세션 없음.");
-  //     }
-  //     setLoading(false);
-  //   };
-
-  //   checkSession();
-
-  //   const {
-  //     data: { subscription },
-  //   } = supabase.auth.onAuthStateChange((_event, session) => {
-  //     console.log(
-  //       `[AUTH-CHANGE] onAuthStateChange 이벤트 발생: ${_event}`,
-  //       session
-  //     );
-  //     setUser(session?.user ?? null);
-  //   });
-
-  //   return () => {
-  //     subscription.unsubscribe();
-  //   };
-  // }, []);
+  // 저장소의 세션을 따라갑니다. 네트워크를 기다리지 않습니다.
   useEffect(() => {
-    const checkSession = async () => {
-      const { session } = await chrome.storage.local.get("session");
-      if (session) {
-        await supabase.auth.setSession(session);
-        setUser(session.user); // user 상태도 설정
-      }
-      setLoading(false);
+    const loadUser = () =>
+      readStoredUser()
+        .then(setUser)
+        .catch((error) => console.error("Error reading session:", error))
+        .finally(() => setLoading(false));
+    const onChanged = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      area: string
+    ) => {
+      if (area === "local" && AUTH_STORAGE_KEY in changes) loadUser();
     };
 
-    checkSession();
-
-    // auth state 변경 감지
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => subscription.unsubscribe();
+    loadUser();
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
   }, []);
 
+  // 컨텍스트 메뉴에서 넘긴 단어는 URL에서 한 번만 읽습니다.
+  const isLoggedIn = user !== null;
   useEffect(() => {
-    const checkSearchWord = async () => {
-      const { searchWord } = await chrome.storage.local.get("searchWord");
-      if (searchWord) {
-        setValue(searchWord);
-        await chrome.storage.local.remove("searchWord");
-        performSearch(searchWord);
-      }
-    };
-
-    if (user && !loading) {
-      checkSearchWord();
-    }
-  }, [user, loading, performSearch]);
+    if (!isLoggedIn) return;
+    const word = new URLSearchParams(window.location.search).get("word");
+    if (!word) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setValue(word);
+    performSearch(word);
+  }, [isLoggedIn, performSearch]);
 
   const handleLogout = async () => {
-    console.log("[LOGOUT-1] 로그아웃 시작");
     await signOut();
-    console.log("[LOGOUT-2] 스토리지에서 세션 삭제 시도...");
-    await chrome.storage.local.remove(["session", "notionSetup"]); // notionSetup도 제거
-    console.log("[LOGOUT-3] 스토리지에서 세션 삭제 완료");
-
-    // popup 비활성화 - 빈 문자열로 설정
-    await chrome.action.setPopup({ popup: "" });
-    console.log("[LOGOUT-4] Popup 비활성화 완료");
-
+    await syncPopup();
     setUser(null);
-
-    // popup 창 닫기
     window.close();
   };
-  // const handleLogin = () => {
-  //   // 이제 그냥 백그라운드에 메시지만 보냅니다.
-  //   chrome.runtime.sendMessage({ action: "login" });
-  // };
 
   if (loading) {
     return <div>로딩 중...</div>;
@@ -151,7 +102,7 @@ function App() {
   const onSave = async () => {
     if (!result) return;
     setStatus("saving");
-    setSaveError("");
+    setSaveError(null);
     try {
       setUrl(await saveToNotion(result));
       setStatus("saved");
@@ -160,7 +111,7 @@ function App() {
     } catch (error) {
       // 결과를 그대로 두고 다시 저장할 수 있게 합니다.
       console.error("Error saving to Notion:", error);
-      setSaveError(error instanceof Error ? error.message : "Unknown error");
+      setSaveError(toShownError(error));
       setStatus("success");
     }
   };
@@ -178,12 +129,22 @@ function App() {
   const renderNotLoggedIn = () => (
     <S.Container>
       <S.Title>Notionary</S.Title>
-      <p>Extension 아이콘을 클릭하여 로그인하세요</p>
+      <p>로그인이 필요합니다</p>
+      <a href={LOGIN_URL} target="_blank" rel="noopener noreferrer">
+        로그인하기
+      </a>
     </S.Container>
+  );
+
+  const loginAgain = (
+    <a href={LOGIN_URL} target="_blank" rel="noopener noreferrer">
+      Log in again
+    </a>
   );
 
   const main = () => (
     <S.Container>
+      <S.AccountEmail title={user?.email}>{user?.email}</S.AccountEmail>
       <S.LogoutButton onClick={handleLogout} title="Logout">
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -209,7 +170,9 @@ function App() {
               onChange={handleChange}
               placeholder="Enter a word"
             />
-            <S.SubmitButton type="submit">Search</S.SubmitButton>
+            <S.SubmitButton type="submit" disabled={!value.trim()}>
+              Search
+            </S.SubmitButton>
           </S.Form>
         </S.InputSection>
       )}
@@ -223,7 +186,8 @@ function App() {
       {status === "error" && (
         <S.ErrorContainer role="alert">
           <S.ErrorTitle>Could not find that word</S.ErrorTitle>
-          {searchError && <S.ErrorDetail>{searchError}</S.ErrorDetail>}
+          {searchError && <S.ErrorDetail>{searchError.message}</S.ErrorDetail>}
+          {searchError?.status === 401 && loginAgain}
           <S.ActionGroup>
             <S.SecondaryButton onClick={() => setStatus("idle")}>
               Home
@@ -278,10 +242,14 @@ function App() {
           </S.RowsContainer>
           {saveError && (
             <S.ErrorBanner role="alert">
-              <S.ErrorDetail>Could not save: {saveError}</S.ErrorDetail>
-              <a href={SETUP_URL} target="_blank" rel="noopener noreferrer">
-                Reconnect Notion
-              </a>
+              <S.ErrorDetail>Could not save: {saveError.message}</S.ErrorDetail>
+              {saveError.status === 401 ? (
+                loginAgain
+              ) : (
+                <a href={SETUP_URL} target="_blank" rel="noopener noreferrer">
+                  Reconnect Notion
+                </a>
+              )}
             </S.ErrorBanner>
           )}
           <S.ButtonContainer>
