@@ -1,7 +1,7 @@
 // src/background.ts
 
 import { LOGIN_URL, SETUP_URL, WEB_APP_ORIGIN } from "./config";
-import { parseExtensionMessage } from "./messages";
+import { ExtensionMessage, parseExtensionMessage } from "./messages";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
@@ -41,40 +41,6 @@ chrome.action.onClicked.addListener(async () => {
   }
 });
 
-// // 메시지 수신 핸들러
-// chrome.runtime.onMessage.addListener((message, sender) => {
-//   console.log("[BACKGROUND] 메시지 수신:", message);
-
-//   if (message.type === "AUTH_SUCCESS" && message.session) {
-//     chrome.storage.local.set(
-//       {
-//         session: message.session,
-//         notionSetup: message.hasNotionSetup || false, // 서버에서 받은 상태 저장
-//       },
-//       async () => {
-//         console.log("[BACKGROUND] 세션 및 Notion 상태 저장:", {
-//           hasSession: true,
-//           notionSetup: message.hasNotionSetup,
-//         });
-
-//         // Notion 설정이 이미 되어있으면 popup 활성화
-//         if (message.hasNotionSetup) {
-//           await chrome.action.setPopup({ popup: "index.html" });
-//         }
-//       }
-//     );
-//   }
-//   // Notion 설정 완료 처리
-//   if (message.type === "NOTION_SETUP_COMPLETE") {
-//     chrome.storage.local.set({ notionSetup: true }, async () => {
-//       console.log("[BACKGROUND] Notion 설정 완료 저장");
-//       // 이제 popup 활성화
-//       await chrome.action.setPopup({ popup: "index.html" });
-//     });
-//   }
-//   return true;
-// });
-
 chrome.contextMenus.onClicked.addListener(async (info) => {
   if (info.menuItemId !== "reactContextMenu") return;
 
@@ -100,7 +66,29 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   });
 });
 
-chrome.runtime.onMessage.addListener((raw, sender) => {
+async function handleAuthMessage(message: ExtensionMessage) {
+  if (message.type === "AUTH_SUCCESS") {
+    await chrome.storage.local.set({
+      session: message.session,
+      notionSetup: message.hasNotionSetup,
+    });
+    if (message.hasNotionSetup) {
+      await chrome.action.setPopup({ popup: "index.html" });
+    }
+    return;
+  }
+
+  // 설정 완료 메시지에는 계정 정보가 없으므로, 로그인한 상태에서만 반영합니다.
+  const { session } = await chrome.storage.local.get("session");
+  if (!session) return;
+  await chrome.storage.local.set({ notionSetup: true });
+  await chrome.action.setPopup({ popup: "index.html" });
+}
+
+// 저장 순서가 뒤바뀌지 않도록 인증 메시지는 한 번에 하나씩 처리합니다.
+let authQueue: Promise<void> = Promise.resolve();
+
+chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
   // content script의 origin 검사와 별개로, 보낸 쪽을 다시 확인합니다.
   if (
     sender.id !== chrome.runtime.id ||
@@ -111,14 +99,15 @@ chrome.runtime.onMessage.addListener((raw, sender) => {
   }
 
   const message = parseExtensionMessage(raw);
-  if (message?.type !== "AUTH_SUCCESS") return;
+  if (!message) return;
 
-  chrome.storage.local.set(
-    { session: message.session, notionSetup: message.hasNotionSetup },
-    async () => {
-      if (message.hasNotionSetup) {
-        await chrome.action.setPopup({ popup: "index.html" });
-      }
-    }
-  );
+  authQueue = authQueue
+    .then(() => handleAuthMessage(message))
+    .then(() => sendResponse({ ok: true }))
+    .catch((error) => {
+      console.error("[BACKGROUND] 인증 메시지 처리 실패:", error);
+      sendResponse({ ok: false });
+    });
+
+  return true; // 저장이 끝난 뒤 응답
 });
