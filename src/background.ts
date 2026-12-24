@@ -1,5 +1,8 @@
 // src/background.ts
 
+import { LOGIN_URL, SETUP_URL, WEB_APP_ORIGIN } from "./config";
+import { parseExtensionMessage } from "./messages";
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
@@ -9,14 +12,12 @@ chrome.runtime.onInstalled.addListener(() => {
     });
   });
 });
-// src/background.ts
 chrome.action.onClicked.addListener(async () => {
   console.log("[BACKGROUND] Extension 아이콘 클릭됨");
   // 현재 popup 상태 확인
   const popup = await chrome.action.getPopup({});
   console.log("[BACKGROUND] 현재 popup:", popup);
   const storage = await chrome.storage.local.get(["session", "notionSetup"]);
-  console.log("[BACKGROUND] 저장된 세션:", storage.session);
 
   if (!storage.session) {
     console.log("[BACKGROUND] 세션 없음 - 새 창 열기");
@@ -27,20 +28,11 @@ chrome.action.onClicked.addListener(async () => {
       console.log("[BACKGROUND] 기존 popup 비활성화");
     }
 
-    // URL에 반드시 ?from=extension 파라미터 포함
-    const url =
-      "https://dazzling-madeleine-81d74c.netlify.app/?from=extension";
-    console.log("[BACKGROUND] 열리는 URL:", url);
-
-    chrome.tabs.create({
-      url: url,
-    });
+    chrome.tabs.create({ url: LOGIN_URL });
   } else if (!storage.notionSetup) {
     // 로그인은 됐지만 Notion 설정 안 됨
     console.log("[BACKGROUND] Notion 설정 안 됨 - 설정 페이지 열기");
-    chrome.tabs.create({
-      url: "https://dazzling-madeleine-81d74c.netlify.app/main?from=extension",
-    });
+    chrome.tabs.create({ url: SETUP_URL });
   } else {
     // 모두 완료
     console.log("[BACKGROUND] 모든 설정 완료 - popup 열기");
@@ -90,16 +82,12 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   const storage = await chrome.storage.local.get(["session", "notionSetup"]);
 
   if (!storage.session) {
-    chrome.tabs.create({
-      url: "https://dazzling-madeleine-81d74c.netlify.app/?from=extension",
-    });
+    chrome.tabs.create({ url: LOGIN_URL });
     return;
   }
 
   if (!storage.notionSetup) {
-    chrome.tabs.create({
-      url: "https://dazzling-madeleine-81d74c.netlify.app/main?from=extension",
-    });
+    chrome.tabs.create({ url: SETUP_URL });
     return;
   }
 
@@ -112,38 +100,25 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   });
 });
 
-chrome.runtime.onMessage.addListener((message) => {
-  console.log("[BACKGROUND] 메시지 수신 상세:", {
-    type: message.type,
-    hasSession: !!message.session,
-    hasNotionSetup: message.hasNotionSetup,
-    messageKeys: Object.keys(message),
-  });
-
-  if (message.type === "AUTH_SUCCESS" && message.session) {
-    const storageData = {
-      session: message.session,
-      notionSetup: message.hasNotionSetup === true,
-    };
-
-    console.log("[BACKGROUND] 저장할 데이터:", storageData);
-
-    chrome.storage.local.set(storageData, async () => {
-      console.log("[BACKGROUND] 저장 완료");
-
-      // 저장된 데이터 확인
-      const saved = await chrome.storage.local.get(["session", "notionSetup"]);
-      console.log("[BACKGROUND] 저장 확인:", {
-        hasSession: !!saved.session,
-        notionSetup: saved.notionSetup,
-      });
-
-      if (message.hasNotionSetup === true) {
-        await chrome.action.setPopup({ popup: "index.html" });
-        console.log("[BACKGROUND] Popup 활성화 완료");
-      }
-    });
+chrome.runtime.onMessage.addListener((raw, sender) => {
+  // content script의 origin 검사와 별개로, 보낸 쪽을 다시 확인합니다.
+  if (
+    sender.id !== chrome.runtime.id ||
+    sender.origin !== WEB_APP_ORIGIN ||
+    sender.frameId !== 0
+  ) {
+    return;
   }
 
-  return true;
+  const message = parseExtensionMessage(raw);
+  if (message?.type !== "AUTH_SUCCESS") return;
+
+  chrome.storage.local.set(
+    { session: message.session, notionSetup: message.hasNotionSetup },
+    async () => {
+      if (message.hasNotionSetup) {
+        await chrome.action.setPopup({ popup: "index.html" });
+      }
+    }
+  );
 });

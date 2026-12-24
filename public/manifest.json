@@ -35,7 +35,7 @@
   ],
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": ["https://dazzling-madeleine-81d74c.netlify.app/*"],
       "js": ["content.js"],
       "run_at": "document_start"
     }
