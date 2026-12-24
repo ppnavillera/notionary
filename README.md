@@ -20,6 +20,8 @@ Chrome 웹 스토어에는 아직 등록하지 않았습니다. GitHub Releases�
 
 > 압축을 푼 폴더를 지우거나 옮기면 확장 프로그램이 동작하지 않습니다.
 
+> Chrome 127 이상이 필요합니다. 이전 버전에서 업데이트했다면 아이콘을 눌러 **한 번 다시 로그인**해야 합니다.
+
 ## 🎯 사용 방법
 
 ### 1. 처음 설정하기
@@ -96,8 +98,9 @@ Notionary는 세 개의 저장소로 이루어져 있습니다.
 
 ```bash
 npm install
-npm run build   # dist/ 폴더에 결과물 생성
+npm run build   # dist/ 폴더에 결과물 생성하고 검사
 npm run lint
+npm test
 ```
 
 빌드한 뒤 위 [설치](#-설치) 4단계에서 `dist` 폴더를 선택하면 됩니다. 코드를 고쳐 다시 빌드했다면 `chrome://extensions`의 Notionary 카드에서 새로고침 버튼을 누릅니다.
@@ -108,18 +111,20 @@ npm run lint
 
 ```
 public/
-└── manifest.json        # 확장 프로그램 설정 (Manifest V3)
+└── manifest.json           # 확장 프로그램 설정 (Manifest V3)
 src/
-├── main.tsx             # 팝업 진입점
-├── App.tsx              # 팝업 메인 컴포넌트 (검색·저장 화면)
-├── App.styles.ts        # Styled Components 스타일
-├── background.ts        # Service Worker: 아이콘 클릭 처리, 우클릭 메뉴, 로그인 정보 저장
-├── content.ts           # Content Script: 웹앱의 로그인 결과를 확장 프로그램으로 전달
-├── api.ts               # Edge Function 호출
-├── interface.ts         # 검색 결과 타입 정의
-├── supabaseClient.ts    # Supabase 클라이언트 설정
-└── assets/              # 이미지 등 정적 파일
-vite.config.ts           # 빌드 설정 (출력 파일 이름이 manifest.json과 맞아야 함)
+├── config.ts               # 웹앱·Supabase 주소
+├── types.ts                # 검색 결과 타입과 검사, 오류 타입
+├── messages.ts             # 웹앱 ↔ 확장 메시지 형식
+├── gate.ts                 # 아이콘 클릭 시 열 화면 결정
+├── background.ts           # Service Worker: 아이콘, 우클릭 메뉴, 로그인 정보 저장
+├── content.ts              # Content Script: 웹앱의 로그인 결과 전달
+├── lib/                    # Supabase 클라이언트, Edge Function 호출
+├── popup/                  # 팝업 화면 (React)
+└── assets/                 # 이미지
+scripts/check-dist.mjs      # 빌드 결과 검사
+vite.config.ts              # 팝업·Service Worker 빌드
+vite.content.config.ts      # Content Script 단독 빌드
 ```
 
 ## 🔮 향후 개발 예정 기능

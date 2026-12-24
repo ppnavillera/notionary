@@ -1,5 +1,7 @@
 # 수정 요청: Notion 연결을 다시 설정할 수 있게 해 주세요
 
+> **상태 (2026-12-25):** 로컬 notionary-netlify에 구현되어 있습니다(재설정 버튼, upsert). 배포본 확인만 필요합니다.
+
 - 요청: notionary 확장 쪽
 - 대상 저장소: notionary-netlify
 - 대상 파일: `app/routes/main.tsx`
