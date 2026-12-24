@@ -42,7 +42,7 @@ describe("toAppError", () => {
     );
     const timeout = new DOMException("timed out", "TimeoutError");
     expect((await toAppError(new FunctionsFetchError(timeout))).message).toBe(
-      "The server took too long to answer."
+      "The server took too long to answer. If you were saving, check Notion before retrying."
     );
   });
 });

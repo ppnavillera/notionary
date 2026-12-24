@@ -36,7 +36,7 @@ export async function toAppError(error: unknown): Promise<AppError> {
   if (error instanceof FunctionsFetchError) {
     return new AppError(
       (error.context as Error | undefined)?.name === "TimeoutError"
-        ? "The server took too long to answer."
+        ? "The server took too long to answer. If you were saving, check Notion before retrying."
         : "Network error. Check your connection."
     );
   }
@@ -75,6 +75,7 @@ export async function getDefinition(word: string): Promise<Result> {
  */
 export async function saveToNotion(definition: Result): Promise<string | null> {
   const session = await requireSession();
+  // 시간 초과 뒤에도 서버에서는 저장이 끝났을 수 있습니다(toAppError의 안내 참고).
   // userId는 현재 /notion 함수가 요구합니다. 새 함수는 토큰에서 사용자를 확인해야 합니다.
   const body = (await invoke(
     "notion",
