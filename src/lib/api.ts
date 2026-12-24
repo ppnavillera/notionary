@@ -4,7 +4,7 @@ import {
   FunctionsFetchError,
   FunctionsHttpError,
 } from "@supabase/functions-js";
-import { AppError, Result } from "../types";
+import { AppError, parseResult, Result } from "../types";
 import { auth, functions } from "./supabase";
 
 // 세션이 없으면 요청하지 않습니다. invoke는 세션이 없을 때 anon key를 보냅니다.
@@ -55,10 +55,11 @@ async function invoke(
 
 export async function getDefinition(word: string): Promise<Result> {
   const body = await invoke("gemini", { word }, await requireSession());
-  if (!body?.data) {
-    throw new AppError("No data found for the given word.");
+  const result = parseResult(body?.data);
+  if (!result) {
+    throw new AppError("No definition found for that word.");
   }
-  return body.data;
+  return result;
 }
 
 /**

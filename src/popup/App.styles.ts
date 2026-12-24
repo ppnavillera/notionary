@@ -105,7 +105,7 @@ export const Input = styled.input`
   transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
 
   &::placeholder {
-    color: #a8b0c3;
+    color: #6b7280;
   }
 
   &:focus {
@@ -243,7 +243,7 @@ export const UrlContainer = styled.div`
 export const StyledLink = styled.a`
   font-family: "Courier New", Courier, monospace;
   font-size: 13px;
-  color: #3498db;
+  color: #1a6391;
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
@@ -290,7 +290,7 @@ const buttonTransitions = `
 export const SubmitButton = styled.button`
   width: 100%;
   padding: 12px 16px;
-  background-color: #e44d26;
+  background-color: #c33d16;
   color: white;
   border: none;
   border-radius: 8px;
@@ -299,7 +299,7 @@ export const SubmitButton = styled.button`
   ${buttonTransitions}
 
   &:hover {
-    background-color: #c33d16;
+    background-color: #a3300f;
   }
 
   &:disabled {
@@ -318,11 +318,11 @@ const ActionButtonBase = styled.button`
 `;
 
 export const PrimaryButton = styled(ActionButtonBase)`
-  background-color: #e44d26;
+  background-color: #c33d16;
   color: white;
 
   &:hover {
-    background-color: #c33d16;
+    background-color: #a3300f;
   }
 `;
 
@@ -400,4 +400,10 @@ export const ErrorBanner = styled.div`
     color: #a3300f;
     font-weight: 600;
   }
+`;
+
+export const Status = styled.span`
+  min-height: 16px;
+  font-size: 12px;
+  color: #555;
 `;
