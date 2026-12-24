@@ -9,7 +9,8 @@ import {
 } from "react";
 import loadingImage from "./assets/loading.gif";
 import { getDefinition, saveToNotion, signOut } from "./api";
-import { Result } from "./interface";
+import { Result } from "./types";
+import { SETUP_URL } from "./config";
 import * as S from "./App.styles"; // 스타일 컴포넌트들을 S 라는 이름으로 모두 가져오기
 import { User } from "@supabase/supabase-js";
 import { supabase } from "./supabaseClient";
@@ -20,24 +21,23 @@ function App() {
   const [status, setStatus] = useState<Status>("idle");
   const [value, setValue] = useState("");
   const [result, setResult] = useState<Result | null>(null);
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   // 1. 검색 로직을 useCallback으로 감싸서 불필요한 재생성 방지
   const performSearch = useCallback(async (word: string) => {
     if (!word.trim()) return;
     setStatus("loading");
+    setSaveError("");
     try {
-      const apiResult = await getDefinition(word);
-      if (!apiResult || !apiResult.data) {
-        throw new Error("No data found for the given word.");
-      }
-      setResult(apiResult.data);
+      setResult(await getDefinition(word));
       setStatus("success");
     } catch (error) {
       console.error("Error fetching word:", error);
-      setStatus("error"); // 👈 에러 상태를 명시적으로 보여주는 것이 더 좋을 수 있습니다.
-      alert("Could not find the definition for that word.");
+      setSearchError(error instanceof Error ? error.message : "");
+      setStatus("error");
     }
   }, []);
 
@@ -142,6 +142,7 @@ function App() {
   };
 
   const handleCopyUrl = () => {
+    if (!url) return;
     navigator.clipboard
       .writeText(url)
       .then(() => alert("URL copied to clipboard!"));
@@ -150,16 +151,17 @@ function App() {
   const onSave = async () => {
     if (!result) return;
     setStatus("saving");
+    setSaveError("");
     try {
-      const response = await saveToNotion(result);
-      setUrl(response);
+      setUrl(await saveToNotion(result));
       setStatus("saved");
       setResult(null);
       setValue("");
     } catch (error) {
+      // 결과를 그대로 두고 다시 저장할 수 있게 합니다.
       console.error("Error saving to Notion:", error);
-      setStatus("error");
-      alert("Could not save the definition to Notion.");
+      setSaveError(error instanceof Error ? error.message : "Unknown error");
+      setStatus("success");
     }
   };
 
@@ -218,6 +220,19 @@ function App() {
         </S.LoadingContainer>
       )}
 
+      {status === "error" && (
+        <S.ErrorContainer role="alert">
+          <S.ErrorTitle>Could not find that word</S.ErrorTitle>
+          {searchError && <S.ErrorDetail>{searchError}</S.ErrorDetail>}
+          <S.ActionGroup>
+            <S.SecondaryButton onClick={() => setStatus("idle")}>
+              Home
+            </S.SecondaryButton>
+            <S.PrimaryButton onClick={handleRetry}>Retry</S.PrimaryButton>
+          </S.ActionGroup>
+        </S.ErrorContainer>
+      )}
+
       {status === "success" && result && (
         <S.ResponseSection>
           <S.Header>
@@ -261,6 +276,14 @@ function App() {
               </S.LongRow>
             )}
           </S.RowsContainer>
+          {saveError && (
+            <S.ErrorBanner role="alert">
+              <S.ErrorDetail>Could not save: {saveError}</S.ErrorDetail>
+              <a href={SETUP_URL} target="_blank" rel="noopener noreferrer">
+                Reconnect Notion
+              </a>
+            </S.ErrorBanner>
+          )}
           <S.ButtonContainer>
             {/* 왼쪽 (Tertiary Action) */}
             <S.GhostButton onClick={() => setStatus("idle")}>
@@ -270,7 +293,9 @@ function App() {
             {/* 오른쪽 (Primary/Secondary Actions) */}
             <S.ActionGroup>
               <S.SecondaryButton onClick={handleRetry}>Retry</S.SecondaryButton>
-              <S.PrimaryButton onClick={onSave}>Save</S.PrimaryButton>
+              <S.PrimaryButton onClick={onSave}>
+                {saveError ? "Retry save" : "Save"}
+              </S.PrimaryButton>
             </S.ActionGroup>
           </S.ButtonContainer>
         </S.ResponseSection>
@@ -295,12 +320,14 @@ function App() {
             </svg>
           </S.SuccessIcon>
           <S.SuccessMessage>Saved to Notion!</S.SuccessMessage>
-          <S.UrlContainer>
-            <S.StyledLink href={url} target="_blank" rel="noopener noreferrer">
-              {url.length > 25 ? `${url.substring(0, 25)}...` : url}
-            </S.StyledLink>
-            <S.CopyButton onClick={handleCopyUrl}>Copy</S.CopyButton>
-          </S.UrlContainer>
+          {url && (
+            <S.UrlContainer>
+              <S.StyledLink href={url} target="_blank" rel="noopener noreferrer">
+                {url.length > 25 ? `${url.substring(0, 25)}...` : url}
+              </S.StyledLink>
+              <S.CopyButton onClick={handleCopyUrl}>Copy</S.CopyButton>
+            </S.UrlContainer>
+          )}
           <S.PrimaryButton onClick={() => setStatus("idle")}>
             Search Another Word
           </S.PrimaryButton>

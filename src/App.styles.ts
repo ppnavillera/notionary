@@ -343,3 +343,44 @@ export const ButtonContainer = styled.div`
   padding-top: 16px;
   border-top: 1px solid #f0f2f5;
 `;
+
+
+// --- 에러 표시 ---
+export const ErrorContainer = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  text-align: center;
+`;
+
+export const ErrorTitle = styled.p`
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #2c3e50;
+`;
+
+export const ErrorDetail = styled.p`
+  margin: 0;
+  max-height: 80px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #555;
+  word-break: break-word;
+`;
+
+export const ErrorBanner = styled.div`
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background-color: #fdecea;
+  font-size: 13px;
+
+  a {
+    color: #a3300f;
+    font-weight: 600;
+  }
+`;
