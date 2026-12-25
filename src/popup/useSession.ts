@@ -32,8 +32,8 @@ export function useSession() {
       await signOut();
       await syncPopup();
     } finally {
+      // 창을 닫지 않고 로그인 화면의 계정 전환 안내를 보여 줍니다.
       setUser(null);
-      window.close();
     }
   };
 

@@ -1,4 +1,5 @@
 import loadingImage from "../assets/loading.gif";
+import { WEB_APP_ORIGIN } from "../config";
 import * as S from "./App.styles"; // 스타일 컴포넌트들을 S 라는 이름으로 모두 가져오기
 import { useDictionary } from "./useDictionary";
 import { useSession } from "./useSession";
@@ -33,6 +34,13 @@ function App() {
           <S.Title>Notionary</S.Title>
           <p>로그인이 필요합니다</p>
           <LoginLink label="로그인하기" />
+          {/* from=extension을 붙이면 같은 계정으로 바로 다시 로그인됩니다. */}
+          <S.HelperText>
+            다른 계정으로 로그인하려면 웹앱에서 먼저 로그아웃해 주세요.{" "}
+            <a href={WEB_APP_ORIGIN} target="_blank" rel="noopener noreferrer">
+              웹앱 열기
+            </a>
+          </S.HelperText>
         </S.Container>
       </S.Body>
     );

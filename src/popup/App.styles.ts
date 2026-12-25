@@ -45,6 +45,15 @@ export const Title = styled.h1`
   font-weight: 800;
 `;
 
+export const HelperText = styled.p`
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #555;
+  text-align: center;
+  word-break: keep-all;
+`;
+
 export const LogoutButton = styled.button`
   position: absolute;
   top: 12px;
