@@ -54,16 +54,27 @@ describe("adoptSession", () => {
     fetchMock.mockImplementation(() =>
       Promise.resolve(reply(status, { error_code: code, msg: code }))
     );
+    const beforeSave = vi.fn(() => Promise.resolve());
     await expect(
-      adoptSession({ access_token: jwt(now() + age), refresh_token: "bad" })
+      adoptSession(
+        { access_token: jwt(now() + age), refresh_token: "bad" },
+        beforeSave
+      )
     ).rejects.toThrow();
+    expect(beforeSave).not.toHaveBeenCalled();
     expect(store.get(AUTH_STORAGE_KEY)).toBe(stored);
   });
 
   it("stores a verified session", async () => {
     fetchMock.mockImplementation(() => Promise.resolve(reply(200, { id: "u2" })));
     const access_token = jwt(now() + 3600);
-    await adoptSession({ access_token, refresh_token: "new" });
+    let atBeforeSave: unknown;
+    await adoptSession({ access_token, refresh_token: "new" }, () => {
+      atBeforeSave = store.get(AUTH_STORAGE_KEY);
+      return Promise.resolve();
+    });
+    // 새 세션을 저장하기 전에 실행됩니다.
+    expect(atBeforeSave).toBe(stored);
     expect(JSON.parse(store.get(AUTH_STORAGE_KEY) as string)).toMatchObject({
       access_token,
       refresh_token: "new",

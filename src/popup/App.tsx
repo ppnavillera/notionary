@@ -12,7 +12,7 @@ import { SearchView } from "./views/SearchView";
 function App() {
   const { user, loading, logout } = useSession();
   const { state, value, setValue, search, save, goHome } = useDictionary(
-    user !== null
+    user?.id
   );
 
   // 직접 로그아웃할 때는 남은 결과를 지웁니다.

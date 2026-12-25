@@ -55,11 +55,12 @@ export const functions = new FunctionsClient(`${SUPABASE_URL}/functions/v1`, {
  * 웹앱이 보낸 토큰을 확인한 뒤 저장합니다. 실패하면 throw합니다.
  * setSession은 거절된 토큰을 받으면 저장된 세션까지 지우므로,
  * 먼저 메모리에만 저장하는 클라이언트로 확인합니다.
+ * beforeSave는 토큰이 확인된 뒤, 저장하기 직전에 실행합니다.
  */
-export async function adoptSession(tokens: {
-  access_token: string;
-  refresh_token: string;
-}): Promise<void> {
+export async function adoptSession(
+  tokens: { access_token: string; refresh_token: string },
+  beforeSave: () => Promise<void>
+): Promise<void> {
   const verifier = new AuthClient({
     ...authEndpoint,
     storageKey: `${AUTH_STORAGE_KEY}-verify`,
@@ -76,6 +77,7 @@ export async function adoptSession(tokens: {
   if (!verified.data.session) throw new Error("No session");
 
   // 만료된 토큰이었다면 위에서 갱신됐으므로 확인된 쪽의 토큰을 저장합니다.
+  await beforeSave();
   const { error } = await auth.setSession(verified.data.session);
   if (error) throw error;
 }

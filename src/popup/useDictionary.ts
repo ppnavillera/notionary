@@ -13,11 +13,26 @@ export type State =
 const toAppError = (error: unknown) =>
   error instanceof AppError ? error : new AppError("Unexpected error.");
 
-export function useDictionary(isLoggedIn: boolean) {
+export function useDictionary(userId: string | undefined) {
+  const isLoggedIn = userId !== undefined;
   const [state, setState] = useState<State>({ status: "idle" });
   const [value, setValue] = useState("");
   // goHome 이전에 보낸 요청의 응답은 버립니다(요청 중 로그아웃).
   const generation = useRef(0);
+
+  const goHome = useCallback(() => {
+    generation.current += 1;
+    setState({ status: "idle" });
+  }, []);
+
+  // 다른 계정으로 바뀌면 이전 계정의 결과를 지웁니다.
+  // 세션이 잠시 끊긴 동안(undefined)에는 결과를 유지합니다.
+  const lastUserId = useRef(userId);
+  useEffect(() => {
+    if (!userId) return;
+    if (lastUserId.current && lastUserId.current !== userId) goHome();
+    lastUserId.current = userId;
+  }, [userId, goHome]);
 
   const search = useCallback(async (input: string) => {
     const word = input.trim();
@@ -67,9 +82,6 @@ export function useDictionary(isLoggedIn: boolean) {
     setValue,
     search: (word: string) => void search(word),
     save: (result: Result) => void save(result),
-    goHome: () => {
-      generation.current += 1;
-      setState({ status: "idle" });
-    },
+    goHome,
   };
 }

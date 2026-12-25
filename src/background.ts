@@ -79,7 +79,10 @@ chrome.contextMenus.onClicked.addListener(
 async function handleAuthMessage(message: ExtensionMessage) {
   if (message.type === "AUTH_SUCCESS") {
     // Supabase가 확인한 토큰만 저장됩니다. 실패하면 기존 로그인은 그대로입니다.
-    await adoptSession(message.session);
+    // 새 세션이 이전 계정의 설정 상태와 함께 남지 않도록 먼저 비웁니다.
+    await adoptSession(message.session, () =>
+      chrome.storage.local.remove("notionSetup")
+    );
     await chrome.storage.local.set({ notionSetup: message.hasNotionSetup });
   } else {
     // 로그인한 상태에서만, 그리고 다른 계정의 설정 완료가 아닐 때만 반영합니다.
