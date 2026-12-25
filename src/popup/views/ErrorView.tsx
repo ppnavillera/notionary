@@ -1,4 +1,4 @@
-import { AppError } from "../../types";
+import { AppError, searchErrorTitle } from "../../types";
 import * as S from "../App.styles";
 import { LoginLink } from "./LoginLink";
 
@@ -11,7 +11,7 @@ interface Props {
 export function ErrorView({ error, onRetry, onHome }: Props) {
   return (
     <S.ErrorContainer role="alert">
-      <S.ErrorTitle>Could not find that word</S.ErrorTitle>
+      <S.ErrorTitle>{searchErrorTitle(error)}</S.ErrorTitle>
       <S.ErrorDetail>{error.message}</S.ErrorDetail>
       {error.status === 401 && <LoginLink label="Log in again" />}
       <S.ActionGroup>

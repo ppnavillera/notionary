@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseExtensionMessage, parsePageMessage } from "./messages";
+import {
+  isSetupForUser,
+  parseExtensionMessage,
+  parsePageMessage,
+} from "./messages";
 
 const session = { access_token: "a", refresh_token: "r", user: { id: "u" } };
 
@@ -40,6 +44,31 @@ describe("parsePageMessage", () => {
     expect(
       parsePageMessage({ type: "NOTIONARY_NOTION_SETUP_COMPLETE" })
     ).toEqual({ type: "NOTION_SETUP_COMPLETE" });
+  });
+});
+
+describe("setup complete userId", () => {
+  it("is kept through both checks", () => {
+    const relayed = parsePageMessage({
+      type: "NOTIONARY_NOTION_SETUP_COMPLETE",
+      userId: "u",
+    });
+    expect(parseExtensionMessage(relayed)).toEqual({
+      type: "NOTION_SETUP_COMPLETE",
+      userId: "u",
+    });
+  });
+
+  it.each(["", 1, null])("rejects userId %j", (userId) => {
+    expect(
+      parsePageMessage({ type: "NOTIONARY_NOTION_SETUP_COMPLETE", userId })
+    ).toBeNull();
+  });
+
+  it("applies only to the signed-in user, or when absent", () => {
+    expect(isSetupForUser("u", "u")).toBe(true);
+    expect(isSetupForUser(undefined, "u")).toBe(true);
+    expect(isSetupForUser("other", "u")).toBe(false);
   });
 });
 

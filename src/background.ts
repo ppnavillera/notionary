@@ -2,8 +2,12 @@
 
 import { AUTH_STORAGE_KEY, WEB_APP_ORIGIN } from "./config";
 import { gatePageUrl, syncPopup } from "./gate";
-import { auth } from "./lib/supabase";
-import { ExtensionMessage, parseExtensionMessage } from "./messages";
+import { adoptSession, readStoredUser } from "./lib/supabase";
+import {
+  ExtensionMessage,
+  isSetupForUser,
+  parseExtensionMessage,
+} from "./messages";
 
 // content script는 저장된 토큰을 읽을 수 없게 합니다.
 void chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -74,17 +78,13 @@ chrome.contextMenus.onClicked.addListener(
 
 async function handleAuthMessage(message: ExtensionMessage) {
   if (message.type === "AUTH_SUCCESS") {
-    // Supabase가 확인한 토큰만 저장됩니다.
-    const { error } = await auth.setSession({
-      access_token: message.session.access_token,
-      refresh_token: message.session.refresh_token,
-    });
-    if (error) throw error;
+    // Supabase가 확인한 토큰만 저장됩니다. 실패하면 기존 로그인은 그대로입니다.
+    await adoptSession(message.session);
     await chrome.storage.local.set({ notionSetup: message.hasNotionSetup });
   } else {
-    // 설정 완료 메시지에는 계정 정보가 없으므로, 로그인한 상태에서만 반영합니다.
-    const stored = await chrome.storage.local.get(AUTH_STORAGE_KEY);
-    if (!stored[AUTH_STORAGE_KEY]) return;
+    // 로그인한 상태에서만, 그리고 다른 계정의 설정 완료가 아닐 때만 반영합니다.
+    const user = await readStoredUser();
+    if (!user || !isSetupForUser(message.userId, user.id)) return;
     await chrome.storage.local.set({ notionSetup: true });
   }
   await syncPopup();

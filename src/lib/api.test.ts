@@ -1,5 +1,6 @@
 import { FunctionsFetchError, FunctionsHttpError } from "@supabase/functions-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppError, needsNotionReconnect, searchErrorTitle } from "../types";
 import { getDefinition, saveToNotion, toAppError } from "./api";
 import { auth, functions } from "./supabase";
 
@@ -32,18 +33,46 @@ beforeEach(() => {
 
 describe("toAppError", () => {
   it("shows the server's message and status", async () => {
-    const error = await toAppError(httpError(400, { error: "Page not found" }));
+    const error = await toAppError(
+      httpError(400, { error: "Page not found" }),
+      "save"
+    );
     expect(error).toMatchObject({ message: "Page not found", status: 400 });
   });
 
-  it("handles gateway errors and timeouts", async () => {
-    expect(await toAppError(httpError(401, { msg: "Invalid JWT" }))).toMatchObject(
-      { message: "Invalid JWT", status: 401 }
-    );
-    const timeout = new DOMException("timed out", "TimeoutError");
-    expect((await toAppError(new FunctionsFetchError(timeout))).message).toBe(
-      "The server took too long to answer. If you were saving, check Notion before retrying."
-    );
+  it("handles gateway errors", async () => {
+    expect(
+      await toAppError(httpError(401, { msg: "Invalid JWT" }), "search")
+    ).toMatchObject({ message: "Invalid JWT", status: 401 });
+  });
+
+  const timeout = new DOMException("timed out", "TimeoutError");
+  const offline = new TypeError("Failed to fetch");
+
+  it.each([
+    ["timeout", new FunctionsFetchError(timeout)],
+    ["timeout", timeout],
+    ["network", new FunctionsFetchError(offline)],
+  ])("warns about a possible duplicate only for saves (%s)", async (kind, e) => {
+    const save = await toAppError(e, "save");
+    const search = await toAppError(e, "search");
+    expect(save.kind).toBe(kind);
+    expect(save.message).toContain("may already be saved");
+    expect(search.message).not.toContain("saved");
+    expect(searchErrorTitle(search)).not.toBe("Could not find that word");
+  });
+});
+
+describe("needsNotionReconnect", () => {
+  it.each([
+    [new AppError("Page not found", 400), true],
+    [new AppError("User Notion configuration not found", 404), true],
+    [new AppError("Please reconnect Notion.", 502), true],
+    [new AppError("Please log in again.", 401), false],
+    [new AppError("Notion is busy.", 429), false],
+    [new AppError("Network error.", undefined, "network"), false],
+  ])("%s -> %s", (error, expected) => {
+    expect(needsNotionReconnect(error)).toBe(expected);
   });
 });
 

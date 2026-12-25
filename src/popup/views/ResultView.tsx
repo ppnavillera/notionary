@@ -1,5 +1,5 @@
 import { SETUP_URL } from "../../config";
-import { AppError, Result } from "../../types";
+import { AppError, needsNotionReconnect, Result } from "../../types";
 import * as S from "../App.styles";
 import { LoginLink } from "./LoginLink";
 
@@ -58,9 +58,8 @@ export function ResultView({
       {saveError && (
         <S.ErrorBanner role="alert">
           <S.ErrorDetail>Could not save: {saveError.message}</S.ErrorDetail>
-          {saveError.status === 401 ? (
-            <LoginLink label="Log in again" />
-          ) : (
+          {saveError.status === 401 && <LoginLink label="Log in again" />}
+          {needsNotionReconnect(saveError) && (
             <a href={SETUP_URL} target="_blank" rel="noopener noreferrer">
               Reconnect Notion
             </a>

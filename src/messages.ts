@@ -10,7 +10,7 @@ export interface SessionPayload {
 
 export type ExtensionMessage =
   | { type: "AUTH_SUCCESS"; session: SessionPayload; hasNotionSetup: boolean }
-  | { type: "NOTION_SETUP_COMPLETE" };
+  | { type: "NOTION_SETUP_COMPLETE"; userId?: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -38,13 +38,26 @@ function parseAuth(data: Record<string, unknown>): ExtensionMessage | null {
   return { type: "AUTH_SUCCESS", session, hasNotionSetup };
 }
 
+// userId는 없을 수 있습니다(이전 웹앱). 있는데 형식이 틀리면 거부합니다.
+function parseSetup(data: Record<string, unknown>): ExtensionMessage | null {
+  const { userId } = data;
+  if (userId === undefined) return { type: "NOTION_SETUP_COMPLETE" };
+  return isText(userId) ? { type: "NOTION_SETUP_COMPLETE", userId } : null;
+}
+
+/** 설정 완료 메시지를 현재 로그인한 사용자에게 반영해도 되는지 */
+export function isSetupForUser(
+  messageUserId: string | undefined,
+  currentUserId: string
+): boolean {
+  return messageUserId === undefined || messageUserId === currentUserId;
+}
+
 /** 웹앱이 window.postMessage로 보낸 값 */
 export function parsePageMessage(data: unknown): ExtensionMessage | null {
   if (!isRecord(data)) return null;
   if (data.type === "NOTIONARY_AUTH_SUCCESS") return parseAuth(data);
-  if (data.type === "NOTIONARY_NOTION_SETUP_COMPLETE") {
-    return { type: "NOTION_SETUP_COMPLETE" };
-  }
+  if (data.type === "NOTIONARY_NOTION_SETUP_COMPLETE") return parseSetup(data);
   return null;
 }
 
@@ -52,8 +65,6 @@ export function parsePageMessage(data: unknown): ExtensionMessage | null {
 export function parseExtensionMessage(data: unknown): ExtensionMessage | null {
   if (!isRecord(data)) return null;
   if (data.type === "AUTH_SUCCESS") return parseAuth(data);
-  if (data.type === "NOTION_SETUP_COMPLETE") {
-    return { type: "NOTION_SETUP_COMPLETE" };
-  }
+  if (data.type === "NOTION_SETUP_COMPLETE") return parseSetup(data);
   return null;
 }

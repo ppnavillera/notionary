@@ -43,9 +43,9 @@ The manifest has `"action": {}` with **no default popup**. `resolveGate()` retur
 ### Auth handoff (web app → content script → background)
 1. The Netlify site calls `window.postMessage({ type: "NOTIONARY_AUTH_SUCCESS", session, hasNotionSetup })`.
 2. `content.ts` is injected only on the Netlify origin. It checks origin, source and shape (`parsePageMessage`) and forwards `AUTH_SUCCESS`.
-3. `background.ts` checks `sender.id`, `sender.origin`, `frameId` and the shape again, then calls `auth.setSession`, which verifies the token before it is stored.
+3. `background.ts` checks `sender.id`, `sender.origin`, `frameId` and the shape again, then calls `adoptSession`, which verifies the tokens with a non-persisting client first, so a rejected message leaves the stored session alone (plain `auth.setSession` would delete it).
 
-`hasNotionSetup` must be a boolean. The web app's routes that pass on a session from the URL omit it, so they are rejected on purpose. `NOTIONARY_NOTION_SETUP_COMPLETE` sets `notionSetup` only when a session exists. Any change to these message strings or fields has to be made in notionary-netlify too.
+`hasNotionSetup` must be a boolean. The web app's routes that pass on a session from the URL omit it, so they are rejected on purpose. `NOTIONARY_NOTION_SETUP_COMPLETE` sets `notionSetup` only when a session exists, and, if it carries a `userId`, only when that matches the signed-in user. Any change to these message strings or fields has to be made in notionary-netlify too.
 
 ### Session
 `chrome.storage.local` under `notionaryAuth` is the only session store; auth-js reads, refreshes and writes it through an adapter. Content scripts are blocked from storage with `setAccessLevel`. Logout is `scope: "local"`, so the web app stays signed in. Updating from a version that stored `session` deletes it, so users log in once more.

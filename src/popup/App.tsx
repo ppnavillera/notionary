@@ -14,11 +14,19 @@ function App() {
     user !== null
   );
 
+  // 직접 로그아웃할 때는 남은 결과를 지웁니다.
+  const onLogout = () => {
+    goHome();
+    logout();
+  };
+
   if (loading) {
     return <div role="status">로딩 중...</div>;
   }
 
-  if (!user) {
+  // 요청 중이거나 결과가 있을 때 세션이 끊기면 화면을 유지합니다.
+  // 결과와 저장 오류가 남고, 401 오류에는 다시 로그인 링크가 붙습니다.
+  if (!user && state.status === "idle") {
     return (
       <S.Body>
         <S.Container>
@@ -33,23 +41,27 @@ function App() {
   return (
     <S.Body>
       <S.Container>
-        <S.AccountEmail title={user.email}>{user.email}</S.AccountEmail>
-        <S.LogoutButton onClick={logout} title="Logout" aria-label="Logout">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            aria-hidden="true"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-            />
-          </svg>
-        </S.LogoutButton>
+        {user && (
+          <>
+            <S.AccountEmail title={user.email}>{user.email}</S.AccountEmail>
+            <S.LogoutButton onClick={onLogout} title="Logout" aria-label="Logout">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+                />
+              </svg>
+            </S.LogoutButton>
+          </>
+        )}
 
         {state.status === "idle" && (
           <SearchView value={value} onChange={setValue} onSearch={search} />

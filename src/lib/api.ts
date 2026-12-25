@@ -12,13 +12,20 @@ async function requireSession(): Promise<Session> {
   const { data, error } = await auth.getSession();
   if (data.session) return data.session;
   if (error?.name === "AuthRetryableFetchError") {
-    throw new AppError("Network error. Check your connection.");
+    throw new AppError(
+      "Network error. Check your connection.",
+      undefined,
+      "network"
+    );
   }
   throw new AppError("Your session has ended. Please log in again.", 401);
 }
 
 // Edge Function은 { error }, Supabase 게이트웨이는 { msg } 또는 { message }로 알려줍니다.
-export async function toAppError(error: unknown): Promise<AppError> {
+export async function toAppError(
+  error: unknown,
+  operation: "search" | "save"
+): Promise<AppError> {
   if (error instanceof FunctionsHttpError) {
     const response = error.context as Response;
     const body = (await response.json().catch(() => null)) as Record<
@@ -33,18 +40,32 @@ export async function toAppError(error: unknown): Promise<AppError> {
       response.status
     );
   }
-  if (error instanceof FunctionsFetchError) {
+  // 응답을 받지 못했거나 읽다가 끊긴 경우. 저장은 서버에서 끝났을 수 있습니다.
+  const cause: unknown =
+    error instanceof FunctionsFetchError ? error.context : error;
+  const maybeSaved =
+    operation === "save"
+      ? " The word may already be saved, so check Notion before retrying."
+      : "";
+  if ((cause as Error | undefined)?.name === "TimeoutError") {
     return new AppError(
-      (error.context as Error | undefined)?.name === "TimeoutError"
-        ? "The server took too long to answer. If you were saving, check Notion before retrying."
-        : "Network error. Check your connection."
+      `The server took too long to answer.${maybeSaved || " Please try again."}`,
+      undefined,
+      "timeout"
     );
   }
-  return new AppError("Unexpected error.");
+  if (error instanceof FunctionsFetchError) {
+    return new AppError(
+      `Network error.${maybeSaved || " Check your connection."}`,
+      undefined,
+      "network"
+    );
+  }
+  return new AppError(`Unexpected error.${maybeSaved}`);
 }
 
 async function invoke(
-  name: string,
+  name: "gemini" | "notion",
   body: Record<string, unknown>,
   session: Session
 ): Promise<unknown> {
@@ -52,7 +73,9 @@ async function invoke(
     body,
     headers: { Authorization: `Bearer ${session.access_token}` },
   })) as { data: unknown; error: unknown };
-  if (error) throw await toAppError(error);
+  if (error) {
+    throw await toAppError(error, name === "notion" ? "save" : "search");
+  }
   return data;
 }
 
@@ -64,7 +87,11 @@ export async function getDefinition(word: string): Promise<Result> {
   )) as { data?: unknown } | null;
   const result = parseResult(body?.data);
   if (!result) {
-    throw new AppError("No definition found for that word.");
+    throw new AppError(
+      "No definition found for that word.",
+      undefined,
+      "not-found"
+    );
   }
   return result;
 }
